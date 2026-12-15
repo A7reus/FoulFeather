@@ -1,0 +1,83 @@
+---
+import '@fontsource/hind-siliguri/latin-400.css';
+import '@fontsource/hind-siliguri/latin-600.css';
+import '@fontsource/hind-siliguri/bengali-400.css';
+import '@fontsource/hind-siliguri/bengali-600.css';
+import '@fontsource/press-start-2p/latin-400.css';
+import '../styles/global.css';
+import Sprite from '../components/Sprite.astro';
+import { SITE } from '../config';
+import { connected } from '../lib/api';
+
+interface Props { title?: string; description?: string; home?: boolean; image?: string; noindex?: boolean }
+const { title, description = `${SITE.tagline} ${SITE.year}, organised by ${SITE.organiser} at ${SITE.university}.`, home, image = '/share.jpg', noindex } = Astro.props;
+const full = title ? `${title} | ${SITE.name} ${SITE.year}` : `${SITE.name} ${SITE.year} | ${SITE.tagline}`;
+const path = Astro.url.pathname.replace(/\/$/, '') || '/';
+const tabs = [
+  ['/', 'Court'], ['/register', 'Register'], ['/bracket', 'Bracket'], ['/news', 'News'], ['/certificates', 'Certificates'],
+] as const;
+const on = (href: string) => (href === '/' ? path === '/' : path.startsWith(href));
+const icon = { '/': 'M2 3h12v10H2zM8 3v10M2 8h12', '/register': 'M3 2h10v12H3zM6 5h4M6 8h4M6 11h2', '/bracket': 'M2 3h4v4H2M2 9h4v4H2M6 5h4v6H6M10 8h4', '/news': 'M2 4h9v9H2zM11 7h3v6h-3M4 7h5M4 10h5', '/certificates': 'M2 2h12v8H2zM5 5h6M6 10v4l2-2 2 2v-4' };
+---
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>{full}</title>
+    <meta name="description" content={description} />
+    <meta name="theme-color" content="#070301" />
+    {noindex && <meta name="robots" content="noindex" />}
+    <link rel="icon" href="/favicon.png" type="image/png" />
+    <link rel="apple-touch-icon" href="/icon-192.png" />
+    <link rel="manifest" href="/site.webmanifest" />
+    <link rel="canonical" href={new URL(Astro.url.pathname, Astro.site)} />
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content={full} />
+    <meta property="og:description" content={description} />
+    <meta property="og:image" content={new URL(image, Astro.site)} />
+    <meta name="twitter:card" content="summary_large_image" />
+    <script is:inline>
+      document.documentElement.classList.add('js');
+      try { if (sessionStorage.getItem('ff-wipe')) { sessionStorage.removeItem('ff-wipe'); document.documentElement.classList.add('wipe-in'); } } catch {}
+    </script>
+  </head>
+  <body class:list={[{ home }]}>
+    <a class="skip-link" href="#main">Skip to content</a>
+    <header class="top">
+      <a class="brand" href="/"><Sprite name="shuttle-s" scale={2} /><span>{SITE.name}</span></a>
+      <nav class="top-nav" aria-label="Main">
+        {tabs.slice(1).map(([href, text]) => <a href={href} aria-current={on(href) ? 'page' : undefined}>{text}</a>)}
+      </nav>
+      <button id="sound" class="sound" type="button" aria-label="Sound" aria-pressed="false">
+        <svg viewBox="0 0 16 16" width="24" height="24" shape-rendering="crispEdges" fill="currentColor" aria-hidden="true"><path d="M2 6h3v4H2zM5 5h1v6H5zM6 4h1v8H6zM7 3h1v10H7z" /><path class="waves" d="M10 6h1v4h-1zM12 4h1v8h-1z" /><path class="mute" d="M10 6h1v1h-1zM13 6h1v1h-1zM11 7h2v2h-2zM10 9h1v1h-1zM13 9h1v1h-1z" /></svg>
+      </button>
+    </header>
+    {!connected && <p class="sample-bar">Preview: sample data, database not connected yet</p>}
+    <main id="main"><slot /></main>
+    <footer class="foot">
+      <div class="foot-plants" aria-hidden="true"></div>
+      <div class="foot-in">
+        <div class="foot-logos">
+          <img src="/logos/aterrador.svg" alt="Aterrador" width="422" height="120" loading="lazy" />
+          <span class="plaque"><img src="/logos/ju.svg" alt="Jahangirnagar University" loading="lazy" /></span>
+        </div>
+        <p><strong>{SITE.name} {SITE.year}</strong><br />Organised by {SITE.organiser}<br />{SITE.department}<br />{SITE.university}, {SITE.address}</p>
+      </div>
+    </footer>
+    <nav class="tabs" aria-label="Main">
+      {tabs.map(([href, text]) => (
+        <a href={href} aria-current={on(href) ? 'page' : undefined}>
+          {on(href) && <i class="sprite tab-shuttle" aria-hidden="true"></i>}
+          <svg viewBox="0 0 16 16" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.5" shape-rendering="crispEdges" aria-hidden="true"><path d={icon[href]} /></svg>
+          <span>{text === 'Certificates' ? 'Certs' : text}</span>
+        </a>
+      ))}
+    </nav>
+    <div class="wipe" aria-hidden="true">{Array.from({ length: 8 }, (_, i) => <i style={`--i:${i}`} />)}</div>
+    <script>
+      import { start } from '../scripts/fx';
+      start();
+    </script>
+  </body>
+</html>

@@ -1,0 +1,19 @@
+---
+import Banner from '../../components/Banner.astro';
+import PostCard from '../../components/PostCard.astro';
+import Sprite from '../../components/Sprite.astro';
+import Base from '../../layouts/Base.astro';
+import { getPosts } from '../../lib/api';
+import { attempt, cache } from '../../lib/cache';
+export const prerender = false;
+const [posts, down] = await attempt(getPosts(), []);
+if (!down) cache(Astro);
+---
+<Base title="News" description="Announcements, schedules and results.">
+  <Banner title="News" text="Announcements, schedules and results." art="mascot" frame={0} />
+  <div class="wrap">
+    {posts.length ? <div class="cards three">{posts.map((p) => <PostCard post={p} />)}</div> : (
+      <div class="empty"><Sprite name="mascot" frame={2} scale={2} /><p>{down ? 'News could not be loaded. Please try again in a minute.' : 'No news yet. Check back soon.'}</p></div>
+    )}
+  </div>
+</Base>

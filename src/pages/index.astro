@@ -1,0 +1,61 @@
+---
+import PostCard from '../components/PostCard.astro';
+import Sprite from '../components/Sprite.astro';
+import { SITE } from '../config';
+import Base from '../layouts/Base.astro';
+import { DEFAULTS, getPosts, getSettings } from '../lib/api';
+import { attempt, cache } from '../lib/cache';
+import { DIVISIONS } from '../lib/types';
+import { dateTime } from '../lib/format';
+export const prerender = false;
+
+const [[s, down], [posts]] = await Promise.all([attempt(getSettings(), DEFAULTS), attempt(getPosts(3), [])]);
+if (!down) cache(Astro);
+const facts = [
+  ['Dates', s.dates], ['Venue', s.venue], ['Entry fee', `৳${s.fee} per team`],
+  ['Registration', s.registration_open ? (s.deadline ? `Open until ${dateTime(s.deadline)}` : 'Open now') : 'Opens soon'],
+];
+const stands = [['register', 'Register'], ['bracket', 'Bracket'], ['certificates', 'Certificates'], ['news', 'News']];
+---
+<Base home>
+  <h1 class="sr">{SITE.name} {SITE.year}: {SITE.tagline}</h1>
+  <section class="court" id="court" aria-label="Choose where to go">
+    <canvas aria-hidden="true"></canvas>
+    {stands.map(([key, text]) => <a class="station" href={`/${key}`} data-station={key}><span>{text}</span></a>)}
+    <button class="court-pick" data-who="m" type="button"><span class="sr">Play as the male player</span></button>
+    <button class="court-pick" data-who="f" type="button"><span class="sr">Play as the female player</span></button>
+    <button class="court-aim" type="button" tabindex="-1" aria-hidden="true"></button>
+    <p class="court-prompt" aria-live="polite"></p>
+    <button class="court-skip" type="button" hidden>Skip</button>
+    <button class="court-replay" type="button" hidden>Replay intro</button>
+  </section>
+
+  <section class="wrap home-info">
+    <h2 class="rise">Find a partner. Pick up a racket.</h2>
+    <p class="lead rise">{SITE.tagline} {SITE.year}, hosted by {SITE.organiser}, {SITE.university}.</p>
+    <dl class="facts rise">{facts.map(([k, v]) => <div><dt>{k}</dt><dd>{v}</dd></div>)}</dl>
+    <div class="cards two">
+      {(['men', 'women'] as const).map((d) => (
+        <article class="card division rise">
+          <Sprite name={`medal-${d}`} scale={2} />
+          <div>
+            <h3>{DIVISIONS[d]}</h3>
+            <p>Group matches first, then knockout.</p>
+            <p class="actions"><a class="btn" href={`/register?d=${d}`}>Enter a team</a><a class="btn ghost" href={`/bracket?d=${d}`}>See bracket</a></p>
+          </div>
+        </article>
+      ))}
+    </div>
+  </section>
+
+  {posts.length > 0 && (
+    <section class="wrap">
+      <div class="row"><h2 class="rise">Latest news</h2><a href="/news">All news</a></div>
+      <div class="cards three">{posts.map((p) => <PostCard post={p} />)}</div>
+    </section>
+  )}
+</Base>
+<script>
+  import { startCourt } from '../scripts/court';
+  startCourt(document.querySelector<HTMLElement>('#court')!);
+</script>

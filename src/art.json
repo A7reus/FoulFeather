@@ -1,0 +1,122 @@
+{
+ "player-m-idle": {
+  "w": 72,
+  "h": 112,
+  "frames": 1
+ },
+ "player-m-poses": {
+  "w": 88,
+  "h": 147,
+  "frames": 4,
+  "ax": 36
+ },
+ "player-f-idle": {
+  "w": 72,
+  "h": 110,
+  "frames": 1
+ },
+ "player-f-poses": {
+  "w": 85,
+  "h": 144,
+  "frames": 4,
+  "ax": 37
+ },
+ "mascot": {
+  "w": 77,
+  "h": 110,
+  "frames": 4,
+  "ax": 38
+ },
+ "umpire": {
+  "w": 66,
+  "h": 108,
+  "frames": 3,
+  "ax": 1
+ },
+ "bird-fly": {
+  "w": 36,
+  "h": 33,
+  "frames": 4,
+  "ax": 35
+ },
+ "campus-skyline": {
+  "w": 333,
+  "h": 113,
+  "frames": 1
+ },
+ "foliage": {
+  "w": 253,
+  "h": 63,
+  "frames": 1
+ },
+ "crowd": {
+  "w": 295,
+  "h": 93,
+  "frames": 1
+ },
+ "station-register": {
+  "w": 80,
+  "h": 80,
+  "frames": 1
+ },
+ "station-bracket": {
+  "w": 79,
+  "h": 88,
+  "frames": 1
+ },
+ "station-certificates": {
+  "w": 76,
+  "h": 82,
+  "frames": 1
+ },
+ "station-news": {
+  "w": 84,
+  "h": 81,
+  "frames": 1
+ },
+ "shuttle": {
+  "w": 42,
+  "h": 39,
+  "frames": 1
+ },
+ "shuttle-s": {
+  "w": 19,
+  "h": 18,
+  "frames": 1
+ },
+ "feather": {
+  "w": 32,
+  "h": 39,
+  "frames": 1
+ },
+ "feather-s": {
+  "w": 15,
+  "h": 17,
+  "frames": 1
+ },
+ "racket": {
+  "w": 22,
+  "h": 62,
+  "frames": 1
+ },
+ "emblem": {
+  "w": 52,
+  "h": 51,
+  "frames": 1
+ },
+ "cup": {
+  "w": 58,
+  "h": 83,
+  "frames": 1
+ },
+ "medal-men": {
+  "w": 51,
+  "h": 65,
+  "frames": 1
+ },
+ "medal-women": {
+  "w": 52,
+  "h": 65,
+  "frames": 1
+ }
+}

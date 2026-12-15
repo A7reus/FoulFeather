@@ -1,0 +1,14 @@
+---
+import Banner from '../components/Banner.astro';
+import Register from '../components/Register';
+import Base from '../layouts/Base.astro';
+import { DEFAULTS, getSettings } from '../lib/api';
+import { attempt, cache } from '../lib/cache';
+export const prerender = false;
+const [settings, down] = await attempt(getSettings(), DEFAULTS);
+if (!down) cache(Astro);
+---
+<Base title="Register" description={`Enter a doubles team. ৳${settings.fee} per team.`}>
+  <Banner title="Register" text={`One entry per team. ৳${settings.fee} for the pair.`} art="station-register" />
+  <div class="wrap narrow"><Register client:load settings={settings} down={down} /></div>
+</Base>
