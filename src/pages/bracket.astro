@@ -1,0 +1,9 @@
+---
+import Banner from '../components/Banner.astro';
+import Bracket from '../components/Bracket';
+import Base from '../layouts/Base.astro';
+---
+<Base title="Bracket" description="Groups, knockout bracket and live scores.">
+  <Banner title="Bracket" text="Groups, knockout and live scores." art="cup" />
+  <div class="wrap wide"><Bracket client:only="preact"><p slot="fallback" class="loading">Loading the bracket</p></Bracket></div>
+</Base>

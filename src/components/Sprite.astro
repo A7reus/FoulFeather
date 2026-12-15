@@ -1,0 +1,6 @@
+---
+import { sprite, type Art } from '../lib/sprite';
+interface Props { name: Art; scale?: number; frame?: number; class?: string; alt?: string }
+const { name, scale, frame, alt, class: cls } = Astro.props;
+---
+<i class:list={['sprite', cls]} style={sprite(name, scale, frame)} role={alt ? 'img' : undefined} aria-label={alt} aria-hidden={alt ? undefined : 'true'}></i>

@@ -1,0 +1,104 @@
+// Checks the real database rules. Needs Docker:
+//   pnpm supabase start && pnpm supabase db reset && pnpm test:db
+// It only ever talks to the local stack.
+import assert from 'node:assert/strict';
+import { execSync } from 'node:child_process';
+import { createClient } from '@supabase/supabase-js';
+import { fillKnockout, makeFixtures } from '../src/lib/fixtures.ts';
+
+const env = JSON.parse(execSync('pnpm -s supabase status -o json', { stdio: ['ignore', 'pipe', 'ignore'] }).toString());
+const client = (key) => createClient(env.API_URL, key, { auth: { persistSession: false } });
+const root = client(env.SECRET_KEY), anon = client(env.PUBLISHABLE_KEY);
+const good = async (q) => { const { data, error } = await q; assert.equal(error, null, error?.message); return data; };
+const bad = async (q, text) => { const { error } = await q; assert.ok(error, 'should have failed'); if (text) assert.match(error.message, text); };
+const none = async (q) => { const { data, error } = await q; assert.ok(error || !data?.length, 'should return nothing'); };
+
+async function person(email, google = true) {
+  const c = client(env.PUBLISHABLE_KEY);
+  await good(root.auth.admin.createUser({ email, password: 'local-test-only', email_confirm: true, ...(google && { app_metadata: { provider: 'google', providers: ['google'] } }) }));
+  await good(c.auth.signInWithPassword({ email, password: 'local-test-only' }));
+  return c;
+}
+const entry = (n, over = {}) => ({
+  division: 'men', name: `Team ${n}`, pay_method: 'bkash', trx_id: `TRX${String(n).padStart(5, '0')}`, pay_from: '01712345678',
+  players: [1, 2].map((s) => ({ name: `Player ${n}-${s}`, batch: '32', student_id: `id-${n}-${s}`, phone: '+880 1712-345678', email: `P${n}.${s}@Example.com` })), ...over,
+});
+const join = (c, p) => c.rpc('register_team', { p });
+
+execSync(`docker exec -i supabase_db_${process.cwd().split('/').pop()} psql -U postgres -v ON_ERROR_STOP=1`, { input: "insert into public.admins values ('boss@example.com'); truncate public.teams, public.matches, public.posts cascade;" });
+
+// registration
+await bad(join(anon, entry(1)), /closed/);
+const boss = await person('boss@example.com');
+await good(boss.from('settings').update({ registration_open: true }).eq('id', 1));
+assert.match(await good(join(anon, entry(1))), /^FF-M-[0-9A-F]{6}$/);
+await bad(join(anon, entry(2, { trx_id: 'trx00001' })), /transaction ID/);
+await bad(join(anon, entry(2, { name: 'team 1' })), /name/);
+await bad(join(anon, entry(2, { players: entry(1).players })), /already registered/);
+await bad(join(anon, entry(2, { players: [entry(2).players[0], { ...entry(2).players[1], phone: '123' }] })), /not valid/);
+await bad(join(anon, entry(2, { players: [entry(2).players[0]] })), /not valid/);
+await bad(join(anon, entry(2, { division: 'mixed' })), /not valid/);
+for (let n = 2; n <= 9; n++) await good(join(anon, entry(n)));
+await good(boss.from('settings').update({ deadline: '2020-01-01T00:00:00Z' }).eq('id', 1));
+await bad(join(anon, entry(10)), /deadline/);
+await good(boss.from('settings').update({ deadline: null }).eq('id', 1));
+
+// privacy: visitors, participants and fake admins see no personal data
+const p1 = await person('p1.1@example.com'), fake = await person('p2.1@example.com', false);
+for (const c of [anon, p1, fake]) {
+  for (const t of ['teams', 'players', 'admins']) await none(c.from(t).select('*'));
+  assert.deepEqual(await good(c.from('public_teams').select('*')), []);
+  await none(c.from('settings').update({ fee: 1 }).eq('id', 1).select());
+  await none(c.from('posts').insert({ slug: 'x', title: 'hack' }).select());
+  await none(c.from('teams').update({ status: 'approved' }).neq('name', '').select());
+  await bad(c.rpc('replace_fixtures', { p_division: 'men', p_rows: [] }));
+  await bad(c.rpc('fill_knockout', { p_division: 'men', p_rows: [] }));
+}
+assert.equal(await good(p1.rpc('is_admin')), false);
+assert.equal((await good(p1.rpc('my_entry')))[0].team, 'Team 1');
+assert.deepEqual(await good(fake.rpc('my_entry')), [], 'an address Google has not verified gets nothing');
+await bad(anon.rpc('my_entry'));
+
+// rejecting frees the players to register again
+const teams = await good(boss.from('teams').select('*, players(*)').order('created_at'));
+assert.equal(teams.length, 9);
+assert.equal(teams[0].players[0].phone, '01712345678');
+await good(boss.from('teams').update({ status: 'rejected' }).eq('id', teams[8].id));
+await good(join(anon, entry(9, { name: 'Team 9 again' })));
+await bad(boss.from('teams').update({ status: 'pending' }).eq('id', teams[8].id));
+await good(boss.from('teams').update({ status: 'approved' }).neq('status', 'rejected'));
+const open = await good(anon.from('public_teams').select('*'));
+assert.equal(open.length, 9);
+assert.deepEqual(Object.keys(open[0]).sort(), ['division', 'id', 'name', 'player1', 'player2']);
+
+// whole tournament
+await good(boss.rpc('replace_fixtures', { p_division: 'men', p_rows: makeFixtures('men', open.map((t) => t.id), 2, 2) }));
+const read = () => good(anon.from('matches').select('*').order('stage').order('round').order('slot'));
+const win = (m, w = m.team_a) => boss.rpc('save_result', { p_match: m.id, p_scores: w === m.team_a ? [[21, 9], [21, 11]] : [[9, 21], [11, 21]], p_status: 'done', p_winner: w });
+let all = await read();
+assert.equal(all.length, 10 + 6 + 3);
+await bad(win(all.find((m) => m.stage === 'knockout')), /known/);
+await bad(p1.rpc('save_result', { p_match: all[0].id, p_scores: [], p_status: 'done', p_winner: all[0].team_a }), /Admins/);
+await bad(win(all.find((m) => m.stage === 'group'), '00000000-0000-0000-0000-000000000000'), /winner/);
+for (const m of all.filter((m) => m.stage === 'group')) await good(win(m));
+await good(boss.rpc('fill_knockout', { p_division: 'men', p_rows: fillKnockout(await read()) }));
+const ko = async () => (await read()).filter((m) => m.stage === 'knockout');
+let [s1, s2, f] = await ko();
+await good(win(s1)); await good(win(s2, s2.team_b));
+[, , f] = await ko();
+assert.deepEqual([f.team_a, f.team_b], [s1.team_a, s2.team_b]);
+await good(win(s1, s1.team_b));
+[, , f] = await ko();
+assert.equal(f.team_a, s1.team_b, 'correcting a semi-final moves the other team up');
+await good(win(f));
+await bad(win(s1, s1.team_a), /already started/);
+await bad(win((await read()).find((m) => m.stage === 'group')), /locked/);
+await bad(boss.rpc('fill_knockout', { p_division: 'men', p_rows: [] }), /already started/);
+await good(boss.from('matches').update({ court: 'Court 1' }).eq('id', f.id));
+await bad(boss.from('matches').update({ winner: f.team_b }).eq('id', f.id));
+await bad(boss.from('teams').delete().eq('id', f.team_a), /foreign key/);
+
+// news: drafts stay private
+await good(boss.from('posts').insert([{ slug: 'draft', title: 'Draft', published: false }, { slug: 'live', title: 'Live', published: true }]));
+assert.deepEqual((await good(anon.from('posts').select('slug'))).map((p) => p.slug), ['live']);
+console.log('database checks passed');

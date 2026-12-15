@@ -1,0 +1,14 @@
+---
+// Top strip of every inner page: campus, crowd, a character and the title.
+import type { Art } from '../lib/sprite';
+import Sprite from './Sprite.astro';
+interface Props { title: string; text?: string; art: Art; frame?: number; scale?: number }
+const { title, text, art, frame, scale = 1 } = Astro.props;
+---
+<div class="banner">
+  <div class="banner-sky" aria-hidden="true"><i class="banner-campus"></i><i class="banner-bird"><i></i></i><i class="banner-crowd"></i></div>
+  <div class="banner-in">
+    <div><h1>{title}</h1>{text && <p>{text}</p>}<slot /></div>
+    <Sprite name={art} frame={frame} scale={scale} class="banner-art" />
+  </div>
+</div>

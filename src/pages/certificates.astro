@@ -1,0 +1,9 @@
+---
+import Banner from '../components/Banner.astro';
+import Certificates from '../components/Certificates';
+import Base from '../layouts/Base.astro';
+---
+<Base title="Certificates" description="Sign in to see your entry and get your participation certificate.">
+  <Banner title="Certificates" text="Your entry and your certificate." art="medal-men" />
+  <div class="wrap narrow"><Certificates client:only="preact"><p slot="fallback" class="loading">Loading</p></Certificates></div>
+</Base>

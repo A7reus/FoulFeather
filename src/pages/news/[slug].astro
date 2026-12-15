@@ -1,0 +1,32 @@
+---
+import Sprite from '../../components/Sprite.astro';
+import Base from '../../layouts/Base.astro';
+import { getPost } from '../../lib/api';
+import { attempt, cache } from '../../lib/cache';
+import { date } from '../../lib/format';
+import { markdown } from '../../lib/markdown';
+export const prerender = false;
+const [post, down] = await attempt(getPost(Astro.params.slug!), null);
+if (down) Astro.response.status = 503;
+else if (post) cache(Astro);
+else Astro.response.status = 404;
+---
+{post ? (
+  <Base title={post.title} description={post.excerpt || undefined} image={`/art/news-${post.category}.webp`}>
+    <article class="wrap post">
+      <img class="post-cover" src={`/art/news-${post.category}.webp`} alt="" width="1200" height="800" />
+      <p class="meta"><span>{post.category}</span><time datetime={post.published_at}>{date(post.published_at)}</time></p>
+      <h1>{post.title}</h1>
+      <div class="prose" set:html={markdown(post.body)} />
+      <p class="actions"><a class="btn ghost" href="/news">All news</a><button class="btn" id="share" type="button" hidden>Share</button></p>
+    </article>
+    <script>
+      const b = document.querySelector<HTMLButtonElement>('#share');
+      if (b && 'share' in navigator) { b.hidden = false; b.onclick = () => navigator.share({ title: document.title, url: location.href }).catch(() => {}); }
+    </script>
+  </Base>
+) : (
+  <Base title={down ? 'News unavailable' : 'Post not found'}>
+    <div class="wrap empty"><Sprite name="mascot" frame={2} scale={2} /><h1>{down ? 'News is unavailable' : 'Post not found'}</h1><p>{down ? 'Please try again in a minute.' : 'It may have been removed or renamed.'}</p><a class="btn" href="/news">All news</a></div>
+  </Base>
+)}

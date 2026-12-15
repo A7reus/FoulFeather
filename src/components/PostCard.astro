@@ -1,0 +1,13 @@
+---
+import { date } from '../lib/format';
+import type { Post } from '../lib/types';
+const { post } = Astro.props as { post: Post };
+---
+<a class="card post-card rise" href={`/news/${post.slug}`}>
+  <img src={`/art/news-${post.category}-sm.webp`} alt="" width="600" height="400" loading="lazy" />
+  <div>
+    <p class="meta">{post.pinned && <b class="tag">Pinned</b>}<span>{post.category}</span><time datetime={post.published_at}>{date(post.published_at)}</time></p>
+    <h3>{post.title}</h3>
+    {post.excerpt && <p>{post.excerpt}</p>}
+  </div>
+</a>
