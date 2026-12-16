@@ -58,17 +58,23 @@ export default function Bracket() {
       const box = root.getBoundingClientRect();
       const at = (id: string) => root.querySelector(`[data-node="${id}"]`)?.getBoundingClientRect();
       const out: Line[] = [];
-      const link = (from: string, to: string, o: Omit<Line, 'd'>, ty = 0.5) => {
+      const link = (from: string, to: string, o: Omit<Line, 'd'>, ty = 0.5, lane?: number) => {
         const a = at(from), b = at(to);
         if (!a || !b) return;
         const x1 = a.right - box.left, y1 = a.top + a.height / 2 - box.top, x2 = b.left - box.left, y2 = b.top + b.height * ty - box.top;
-        const mid = Math.round(x2 - Math.min(18, (x2 - x1) / 2));
+        const mid = Math.round(lane === undefined ? x2 - Math.min(18, (x2 - x1) / 2) : x1 + 26 + (x2 - x1 - 34) * lane);
         out.push({ d: `M${x1} ${y1}H${mid}V${y2}H${x2}`, ...o });
       };
+      // every line out of the groups gets its own lane, ordered so few of them cross
+      const exits = ko.flatMap((m) => (['a', 'b'] as const).flatMap((s) => {
+        const a = at(m[`${s}_src`] ?? ''), b = at(m.id);
+        return a && b ? [{ key: m.id + s, y: a.top, down: b.top + b.height * (s === 'a' ? 0.3 : 0.7) > a.top + a.height / 2 }] : [];
+      })).sort((p, q) => Number(q.down) - Number(p.down) || (p.down ? q.y - p.y : p.y - q.y));
+      const lane = (key: string) => (exits.length > 1 ? exits.findIndex((e) => e.key === key) / (exits.length - 1) : 0.5);
       for (const m of ko) {
         for (const s of ['a', 'b'] as const) {
           const src = m[`${s}_src`], id = m[`team_${s}`];
-          if (src) link(src, m.id, { done: !!id, live: false, hot: !!follow && id === follow, faint: true }, s === 'a' ? 0.3 : 0.7);
+          if (src) link(src, m.id, { done: !!id, live: false, hot: !!follow && id === follow, faint: true }, s === 'a' ? 0.3 : 0.7, lane(m.id + s));
         }
         link(m.id, m.next_match_id ?? 'champion', { done: m.status === 'done', live: m.status === 'live', hot: !!follow && m.winner === follow, faint: false }, m.next_match_id ? (m.next_side === 'a' ? 0.3 : 0.7) : 0.5);
       }
@@ -150,11 +156,11 @@ export default function Bracket() {
                     <article class="group">
                       <h3>Group {label}</h3>
                       <table>
-                        <thead><tr><th>Team</th><th><abbr title="Played">P</abbr></th><th><abbr title="Won">W</abbr></th><th><abbr title="Lost">L</abbr></th><th><abbr title="Point difference">+/-</abbr></th></tr></thead>
+                        <thead><tr><th>Team</th><th><abbr title="Played">P</abbr></th><th><abbr title="Won">W</abbr></th><th><abbr title="Lost">L</abbr></th><th><abbr title="Point difference">+/−</abbr></th></tr></thead>
                         <tbody>{rows.map((r, i) => (
                           <tr data-node={label + (i + 1)} class={`${through.has(i + 1) ? (over ? 'through' : 'spot') : ''} ${follow === r.team ? 'hot' : ''}`}>
                             <td><button type="button" onClick={() => { sound.tap(); setFollow(follow === r.team ? null : r.team); }}>{name(r.team, null)}</button></td>
-                            <td>{r.played}</td><td>{r.won}</td><td>{r.lost}</td><td>{r.points > 0 ? `+${r.points}` : r.points}</td>
+                            <td>{r.played}</td><td>{r.won}</td><td>{r.lost}</td><td>{r.points > 0 ? `+${r.points}` : String(r.points).replace('-', '−')}</td>
                           </tr>
                         ))}</tbody>
                       </table>
@@ -198,7 +204,7 @@ export default function Bracket() {
               return (
                 <div class={`versus ${shown.winner && shown.winner === id ? 'winner' : ''}`}>
                   <div><b>{name(id, shown[`${side}_src`], shown, side)}</b>{t && <small>{t.player1} and {t.player2}</small>}</div>
-                  <span class="digits">{shown.scores.map((g) => g[k]).join(' ')}</span>
+                  <span class="digits">{shown.scores.map((g) => <i class={g[k] > g[1 - k] ? 'up' : ''}>{g[k]}</i>)}</span>
                   {id && <button type="button" class="btn small ghost" onClick={() => { setFollow(id); dialog.current?.close(); }}>Follow</button>}
                 </div>
               );
@@ -221,7 +227,7 @@ function MatchCard({ m, a, b, follow, onOpen }: { m: Match; a: string; b: string
   return (
     <button type="button" class={`match ${m.status === 'live' ? 'live' : ''} ${m.status === 'done' ? 'finished' : ''}`} data-node={m.stage === 'knockout' ? m.id : undefined} onClick={onOpen}>
       {side(m.team_a, a, 0)}{side(m.team_b, b, 1)}
-      <small>{m.status === 'live' ? <b class="tag live">Live</b> : m.status === 'done' ? 'Finished' : m.scheduled_at ? dateTime(m.scheduled_at) : 'Time to be announced'}{m.court && (m.status === 'live' ? ` ${m.court}` : `, ${m.court}`)}</small>
+      <small>{m.status === 'live' ? <b class="tag live">Live</b> : m.status === 'done' ? 'Finished' : m.scheduled_at ? dateTime(m.scheduled_at) : 'Time TBA'}{m.court && (m.status === 'live' ? ` ${m.court}` : `, ${m.court}`)}</small>
     </button>
   );
 }
