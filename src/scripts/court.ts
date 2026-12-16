@@ -15,6 +15,10 @@ interface Station { el: HTMLAnchorElement; art: Name; x: number; base: number; d
 const C = { black: '#070301', coal: '#1a120c', brown: '#3a210c', rust: '#7a4310', amber: '#d28823', orange: '#f69308', light: '#eab35d', cream: '#fceabe', white: '#fafaf8' };
 const NAMES: Name[] = ['player-m-idle', 'player-m-poses', 'player-f-idle', 'player-f-poses', 'bird-fly', 'campus-skyline', 'crowd',
   'station-register', 'station-bracket', 'station-certificates', 'station-news', 'shuttle-s', 'feather-s'];
+// What the two banners in the crowd picture say (10 letters at most), changing from one repeat to the next.
+const CHEERS = [['GO TEAM!', 'SMASH IT!'], ['NICE SHOT!', 'GAME ON!'], ['PLAY HARD!', 'WELL HIT!']];
+const BANNERS = [{ x: 59, y: 79 }, { x: 234, y: 81 }]; // middles, in crowd.webp pixels
+const GROUPS = [0, 93, 144, 187, 295]; // people who bounce together, so no banner is split
 const rand = (a: number, b: number) => a + Math.random() * (b - a);
 const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
 
@@ -31,6 +35,18 @@ export async function startCourt(root: HTMLElement) {
     i.src = `/art/${n}.webp`;
     await i.decode().catch(() => {});
     img[n] = i;
+  }));
+  const crowds = [0.15, 0.45].map((dim) => CHEERS.map((pair) => {
+    const b = document.createElement('canvas'), c = b.getContext('2d')!;
+    b.width = art.crowd.w; b.height = art.crowd.h;
+    c.drawImage(img.crowd, 0, 0);
+    c.fillStyle = C.brown;
+    pair.forEach((text, i) => {
+      for (const p of cells(text)) c.fillRect(BANNERS[i].x - text.length * 3 + p.x, BANNERS[i].y - 3 + p.y, 1, 1);
+    });
+    c.globalCompositeOperation = 'source-atop';
+    c.fillStyle = `rgba(7,3,1,${dim})`; c.fillRect(0, 0, b.width, b.height);
+    return b;
   }));
 
   // ------------------------------------------------------------ layout
@@ -49,7 +65,7 @@ export async function startCourt(root: HTMLElement) {
     canvas.style.width = `${W * scale}px`;
     canvas.style.height = `${H * scale}px`;
     floor = H - (wide ? 10 : 12);
-    horizon = wide ? H - 128 : Math.round(H * 0.36);
+    horizon = wide ? H - 120 : Math.round(H * 0.42);
     px = wide ? Math.round(W * 0.5) - 8 : Math.round(W / 2) - 8;
 
     const longest = Math.max(...SITE.titleLines.map((l) => l.length)) * 6 - 1;
@@ -60,13 +76,13 @@ export async function startCourt(root: HTMLElement) {
     });
     title = { x: Math.round((W - longest * ts) / 2), y: wide ? Math.round(H * 0.15) : Math.round(H * 0.17), s: ts, cells: list };
 
-    root.style.setProperty('--prompt', `${(title.y + ts * 16 + 8) * scale}px`);
+    root.style.setProperty('--prompt', `${(wide ? title.y + ts * 16 + 8 : Math.max(title.y + ts * 16 + 8, horizon + 18)) * scale}px`);
 
     stations.forEach((st, i) => {
       if (wide) {
         const gap = Math.min(128, W / 4.3);
         st.x = Math.round(W / 2 + (i - 1.5) * gap);
-        st.base = H - 118;
+        st.base = H - 106;
       } else {
         const gap = Math.min(106, W / 2 - 2);
         st.x = Math.round(W / 2 + (i % 2 ? 0.5 : -0.5) * gap);
@@ -119,17 +135,38 @@ export async function startCourt(root: HTMLElement) {
       c.fillRect(0, horizon + y, W, 1);
       if (y % 3 === 0) { c.fillStyle = 'rgba(246,147,8,.06)'; for (let x = (y * 7) % 5; x < W; x += 5) c.fillRect(x, horizon + y, 2, 1); }
     }
-    const line = (x0: number, y0: number, x1: number, y1: number) => {
-      const n = Math.max(Math.abs(x1 - x0), Math.abs(y1 - y0));
-      c.fillStyle = 'rgba(252,234,190,.55)';
-      for (let i = 0; i <= n; i++) c.fillRect(Math.round(x0 + (x1 - x0) * i / n), Math.round(y0 + (y1 - y0) * i / n), 2, 1);
+    // a real doubles court seen from behind one end, measured in metres
+    const near = H - 5, far = horizon + (wide ? 24 : 36), shrink = wide ? 0.56 : 0.6;
+    const unit = Math.min(W * 0.95, 480) / 6.1, m = (1 / shrink - 1) / 13.4;
+    const at = (x: number, y: number) => {
+      const k = 1 / (1 + y * m);
+      return { x: W / 2 + x * unit * k, y: near - (near - far) * (1 - k) / (1 - shrink), k };
     };
-    const top = horizon + 20, half = Math.min(W * 0.42, 190), low = Math.min(W * 0.72, 330);
-    line(W / 2 - half, top, W / 2 + half, top);
-    line(W / 2 - half, top, W / 2 - low, H); line(W / 2 + half, top, W / 2 + low, H);
-    line(W / 2, top, W / 2, H);
-    const mid = horizon + depth * 0.55;
-    line(W / 2 - half - (low - half) * 0.55, mid, W / 2 + half + (low - half) * 0.55, mid);
+    const quad = (x: number, y0: number, y1: number, col: string) => {
+      const p = at(x, y0), q = at(x, y1);
+      c.fillStyle = col;
+      for (let y = Math.round(q.y); y <= Math.round(p.y); y++) {
+        const half = p.x - W / 2 + (q.x - p.x) * (p.y - y) / (p.y - q.y);
+        c.fillRect(Math.round(W / 2 - half), y, Math.round(half * 2), 1);
+      }
+    };
+    quad(3.05, 0, 13.4, 'rgba(210,136,35,.16)');
+    quad(2.59, 4.72, 8.68, 'rgba(210,136,35,.12)'); // front court, either side of the net
+    const line = (x0: number, y0: number, x1: number, y1: number) => {
+      const p = at(x0, y0), q = at(x1, y1), n = Math.ceil(Math.max(Math.abs(q.x - p.x), Math.abs(q.y - p.y)));
+      c.fillStyle = '#c9b78f';
+      for (let i = 0; i <= n; i++) c.fillRect(Math.round(p.x + (q.x - p.x) * i / n), Math.round(p.y + (q.y - p.y) * i / n), y0 === y1 ? 1 : 2, 1);
+    };
+    for (const y of [0, 0.76, 4.72, 8.68, 12.64, 13.4]) line(-3.05, y, 3.05, y); // back, long service and short service lines
+    for (const x of [-3.05, -2.59, 2.59, 3.05]) line(x, 0, x, 13.4);
+    line(0, 0, 0, 4.72); line(0, 8.68, 0, 13.4);
+    // net
+    const l = at(-3.05, 6.7), rt = at(3.05, 6.7), x0 = Math.round(l.x), x1 = Math.round(rt.x), foot = Math.round(l.y), tape = foot - (wide ? 27 : 24);
+    c.fillStyle = 'rgba(7,3,1,.35)'; c.fillRect(x0, foot, x1 - x0, 2);
+    c.fillStyle = 'rgba(252,234,190,.28)';
+    for (let y = tape + 3; y < foot - 7; y++) for (let x = x0; x < x1; x++) if ((x - x0) % 4 === 0 || (y - tape) % 4 === 0) c.fillRect(x, y, 1, 1);
+    c.fillStyle = C.white; c.fillRect(x0, tape, x1 - x0, 2);
+    for (const x of [x0 - 2, x1]) { c.fillStyle = C.black; c.fillRect(x - 1, tape - 2, 4, foot - tape + 4); c.fillStyle = C.orange; c.fillRect(x, tape - 1, 2, foot - tape + 2); }
     // floodlights
     for (const side of [-1, 1]) {
       const x = Math.round(W / 2 + side * Math.min(W * 0.46, 235)), y = Math.round(horizon - (wide ? 108 : 112));
@@ -406,20 +443,21 @@ export async function startCourt(root: HTMLElement) {
     if (bird) spr('bird-fly', Math.floor(t * 8) % 4, bird.x, bird.y);
     if (shake) ctx.translate(Math.round(rand(-shake, shake) / 2), Math.round(rand(-shake, shake) / 2));
 
-    // crowd, in slices so people bounce separately
-    const cr = art.crowd, n = 9, sl = Math.ceil(cr.w / n);
-    for (let x0 = Math.round(W / 2 - cr.w / 2) - cr.w * Math.ceil(W / cr.w / 2); x0 < W; x0 += cr.w - 1) {
-      for (let i = 0; i < n; i++) {
-        const x = x0 + i * sl;
-        if (x > W || x + sl < 0) continue;
+    // crowd, in front of the court's far edge, in groups that bounce separately
+    const cw = art.crowd.w, ch = art.crowd.h, foot = horizon + 9, set = crowds[mode === 'hub' || mode === 'shot' ? 1 : 0];
+    let x0 = wide ? Math.round(W / 2 - cw / 2) : Math.round(W * 0.3) - BANNERS[0].x, tile = 0;
+    while (x0 > 0) { x0 -= cw - 1; tile++; }
+    for (; x0 < W; x0 += cw - 1, tile++) {
+      for (let i = 0; i < GROUPS.length - 1; i++) {
+        const gx = GROUPS[i], w = GROUPS[i + 1] - gx, x = x0 + gx;
+        if (x > W || x + w < 0) continue;
         const up = cheer ? Math.max(0, Math.sin(t * 13 + i * 2.1)) * 7 : Math.sin(t * 2.4 + i * 1.7) > 0.55 ? 1 : 0;
-        const w = Math.min(sl, cr.w - i * sl);
-        ctx.drawImage(img.crowd, i * sl, 0, w, 74, x, Math.round(horizon + 8 - 74 - up + 7), w, 74);
+        ctx.drawImage(set[tile % set.length], gx, 0, w, ch, x, Math.round(foot - ch + 1 - up), w, ch);
       }
     }
-    ctx.fillStyle = `rgba(7,3,1,${mode === 'hub' || mode === 'shot' ? 0.45 : 0.22})`; ctx.fillRect(0, horizon - 80, W, 90);
-    ctx.fillStyle = C.coal; ctx.fillRect(0, horizon + 5, W, 11);
-    ctx.fillStyle = C.orange; ctx.fillRect(0, horizon + 5, W, 1);
+    // low board they stand behind; it also covers the gap when they jump
+    ctx.fillStyle = C.coal; ctx.fillRect(-9, foot - 1, W + 18, 7);
+    ctx.fillStyle = C.orange; ctx.fillRect(-9, foot - 1, W + 18, 1);
 
     if (hasTitle) {
       const { x, y, s } = title, wob = (cx: number) => Math.round(Math.sin(t * 2.2 - cx * 0.22) * 1.6);
