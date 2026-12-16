@@ -82,14 +82,15 @@ export function start() {
     e.preventDefault();
     sound.hit();
     feathers(e.clientX || innerWidth / 2, e.clientY || innerHeight / 2);
-    // in the bottom bar, the shuttle flies to the tapped tab first
+    // in the tab bar, the shuttle flies to the tapped tab first
     const bar = a.closest<HTMLElement>('.tabs'), shuttle = bar?.querySelector<HTMLElement>('.tab-shuttle');
     if (bar && shuttle && !calm()) {
-      const to = a.offsetLeft + a.offsetWidth / 2, from = shuttle.offsetLeft + shuttle.offsetWidth / 2, d = to - from;
+      const d = a.offsetLeft + a.offsetWidth / 2 - shuttle.offsetLeft, turn = parseFloat(getComputedStyle(shuttle).rotate) || 0;
+      const arc = bar.getBoundingClientRect().top > innerHeight / 2 ? -46 : 46, spin = d > 0 ? 180 : -180; // away from the bar
       shuttle.animate([
-        { transform: 'translate(-50%,0)' },
-        { transform: `translate(calc(-50% + ${d / 2}px), -46px) rotate(${d > 0 ? 180 : -180}deg)`, easing: 'ease-in' },
-        { transform: `translate(calc(-50% + ${d}px), 0) rotate(${d > 0 ? 360 : -360}deg)` },
+        { translate: '-50% 0', rotate: `${turn}deg` },
+        { translate: `calc(-50% + ${d / 2}px) ${arc}px`, rotate: `${turn + spin}deg`, easing: 'ease-in' },
+        { translate: `calc(-50% + ${d}px) 0`, rotate: `${turn + spin * 2}deg` },
       ], { duration: 260, easing: 'ease-out', fill: 'forwards' });
       setTimeout(() => go(url.href), 170);
     } else go(url.href);
