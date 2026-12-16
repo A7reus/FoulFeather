@@ -1,6 +1,6 @@
 # FoulFeather
 
-Website for the 2026 intra-department badminton tournament of the Department of Computer Science and Engineering, Jahangirnagar University. Organised by Aterrador 32.
+Website for the 2027 intra-department badminton tournament of the Department of Computer Science and Engineering, Jahangirnagar University. Organised by Aterrador 32.
 
 - `/` a playable night court that doubles as the menu
 - `/register` team registration for men's and women's doubles

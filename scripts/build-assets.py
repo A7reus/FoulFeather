@@ -153,17 +153,23 @@ for name, size, k in [("favicon", 48, 1), ("icon-192", 192, 4), ("icon-512", 512
     im.convert("RGB").save(ROOT / f"public/{name}.png", optimize=True)
 
 glyphs = dict(re.findall(r"\b([A-Z0-9]): '([0-9A-F]{14})'", (ROOT / "src/scripts/pixelfont.ts").read_text()))
-lines = re.findall(r"'([A-Z0-9]+)'", re.search(r"titleLines: \[(.*?)\]", (ROOT / "src/config.ts").read_text()).group(1))
+config = (ROOT / "src/config.ts").read_text()
+lines = re.findall(r"'([A-Z0-9]+)'", re.search(r"titleLines: \[(.*?)\]", config).group(1))
+year = re.search(r"year: '(\d+)'", config).group(1)
 im = Image.open(RAW / "key-art.png").convert("RGB").resize((1200, 800), Image.LANCZOS).crop((0, 0, 1200, 630))
 k = min(8, 380 // (max(map(len, lines)) * 6))
-for dx, dy, colour in [(4, 5, (122, 67, 16)), (0, 0, (246, 147, 8))]:
-    for row, text in enumerate(lines):
+small = k // 2
+rows = [(text, k, 22 + row * 8 * k, (246, 147, 8)) for row, text in enumerate(lines)]
+rows.append((year, small, 22 + len(lines) * 8 * k + 6, (252, 234, 190)))
+for dx, dy, shade in [(4, 5, (122, 67, 16)), (0, 0, None)]:
+    for text, k, top, face in rows:
+        colour = shade or face
         x0 = 878 - len(text) * 3 * k
         for n, ch in enumerate(text):
             for y in range(7):
                 bits = int(glyphs[ch][y * 2:y * 2 + 2], 16)
                 for x in range(5):
                     if bits & (16 >> x):
-                        px, py = x0 + (n * 6 + x) * k + dx, 22 + (row * 8 + y) * k + dy
+                        px, py = x0 + (n * 6 + x) * k + dx, top + y * k + dy
                         im.paste(colour, (px, py, px + k, py + k))
 im.save(ROOT / "public/share.jpg", quality=84)

@@ -50,7 +50,7 @@ export async function startCourt(root: HTMLElement) {
   }));
 
   // ------------------------------------------------------------ layout
-  let W = 0, H = 0, scale = 1, wide = false, horizon = 0, floor = 0, pickFloor = 0, px = 0, title: { x: number; y: number; s: number; cells: { x: number; y: number }[] };
+  let W = 0, H = 0, scale = 1, wide = false, horizon = 0, floor = 0, pickFloor = 0, px = 0, title: { x: number; y: number; s: number; cells: { x: number; y: number }[]; year: { x: number; y: number; s: number; cells: { x: number; y: number }[] } };
   let back: HTMLCanvasElement;
   const stations: Station[] = [...root.querySelectorAll<HTMLAnchorElement>('.station')].map((el) =>
     ({ el, art: `station-${el.dataset.station}` as Name, x: 0, base: 0, drop: 0, vy: 0, shake: 0, landed: true }));
@@ -80,7 +80,9 @@ export async function startCourt(root: HTMLElement) {
       const off = Math.floor((longest - (l.length * 6 - 1)) / 2);
       return cells(l).map((c) => ({ x: c.x + off, y: c.y + i * 8 }));
     });
-    title = { x: Math.round((W - longest * ts) / 2), y: wide ? Math.round(H * 0.15) : Math.round(H * 0.17), s: ts, cells: list };
+    title = { x: Math.round((W - longest * ts) / 2), y: wide ? Math.round(H * 0.15) : Math.round(H * 0.17), s: ts, cells: list, year: { x: 0, y: 0, s: Math.max(2, Math.floor(ts / 2)), cells: cells(SITE.year) } };
+    title.year.x = Math.round(W / 2 - (SITE.year.length * 6 - 1) * title.year.s / 2);
+    title.year.y = title.y - title.year.s * 8 - 2;
 
     root.style.setProperty('--prompt', `${(wide ? title.y + ts * 16 + 8 : Math.max(title.y + ts * 16 + 8, horizon + 18)) * scale}px`);
 
@@ -251,6 +253,8 @@ export async function startCourt(root: HTMLElement) {
         const d = Math.hypot(dx, dy) + 8;
         bits.push({ x, y, vx: dx / d * rand(60, 190) + rand(-20, 20), vy: dy / d * rand(40, 130) - rand(30, 110), c: Math.random() < 0.25 ? C.light : C.orange, s: title.s, life: rand(1.2, 2.4) });
       }
+      const yr = title.year;
+      for (const c of yr.cells) bits.push({ x: yr.x + c.x * yr.s, y: yr.y + c.y * yr.s, vx: rand(-90, 90), vy: rand(-120, -20), c: C.cream, s: yr.s, life: rand(1, 2) });
       drop(W / 2, title.y + title.s * 7, 14);
       sh.on = false;
       dropStations();
@@ -470,6 +474,9 @@ export async function startCourt(root: HTMLElement) {
       ctx.fillStyle = C.black; for (const c of title.cells) ctx.fillRect(x + c.x * s - 1, y + c.y * s + wob(c.x) - 1, s + 2, s + 5);
       ctx.fillStyle = C.rust; for (const c of title.cells) ctx.fillRect(x + c.x * s, y + c.y * s + wob(c.x) + 3, s, s);
       ctx.fillStyle = C.orange; for (const c of title.cells) ctx.fillRect(x + c.x * s, y + c.y * s + wob(c.x), s, s);
+      const yr = title.year;
+      ctx.fillStyle = C.black; for (const c of yr.cells) ctx.fillRect(yr.x + c.x * yr.s - 1, yr.y + c.y * yr.s - 1, yr.s + 2, yr.s + 3);
+      ctx.fillStyle = C.cream; for (const c of yr.cells) ctx.fillRect(yr.x + c.x * yr.s, yr.y + c.y * yr.s, yr.s, yr.s);
       const glint = (t * 26) % (title.cells.length ? 90 : 1);
       for (const c of title.cells) {
         const on = Math.abs(c.x + c.y - glint) < 2;
