@@ -9,6 +9,6 @@ const [settings, down] = await attempt(getSettings(), DEFAULTS);
 if (!down) cache(Astro);
 ---
 <Base title="Register" description={`Enter a doubles team. ৳${settings.fee} per team.`}>
-  <Banner title="Register" text={`One entry per team. ৳${settings.fee} for the pair.`} art="station-register" />
+  <Banner title="Register" text={`One entry per team, ৳${settings.fee}.`} art="station-register" />
   <div class="wrap narrow"><Register client:load settings={settings} down={down} /></div>
 </Base>

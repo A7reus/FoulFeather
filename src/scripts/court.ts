@@ -19,6 +19,7 @@ const NAMES: Name[] = ['player-m-idle', 'player-m-poses', 'player-f-idle', 'play
 const CHEERS = [['GO TEAM!', 'SMASH IT!'], ['NICE SHOT!', 'GAME ON!'], ['PLAY HARD!', 'WELL HIT!']];
 const BANNERS = [{ x: 59, y: 79 }, { x: 234, y: 81 }]; // middles, in crowd.webp pixels
 const GROUPS = [0, 93, 144, 187, 295]; // people who bounce together, so no banner is split
+const DITHER = [[0, 8, 2, 10], [12, 4, 14, 6], [3, 11, 1, 9], [15, 7, 13, 5]];
 const rand = (a: number, b: number) => a + Math.random() * (b - a);
 const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
 
@@ -50,8 +51,9 @@ export async function startCourt(root: HTMLElement) {
   }));
 
   // ------------------------------------------------------------ layout
-  let W = 0, H = 0, scale = 1, wide = false, horizon = 0, floor = 0, pickFloor = 0, px = 0, title: { x: number; y: number; s: number; cells: { x: number; y: number }[]; year: { x: number; y: number; s: number; cells: { x: number; y: number }[] } };
+  let W = 0, H = 0, scale = 1, wide = false, horizon = 0, floor = 0, pickFloor = 0, px = 0, title: { x: number; y: number; s: number; cells: { x: number; y: number }[]; lit: Set<{ x: number; y: number }>; year: { x: number; y: number; s: number; cells: { x: number; y: number }[] } };
   let back: HTMLCanvasElement;
+  const stars = Array.from({ length: 46 }, () => ({ x: Math.random(), y: Math.random(), p: rand(0, 6), s: rand(0.6, 2), on: true }));
   const stations: Station[] = [...root.querySelectorAll<HTMLAnchorElement>('.station')].map((el) =>
     ({ el, art: `station-${el.dataset.station}` as Name, x: 0, base: 0, drop: 0, vy: 0, shake: 0, landed: true }));
 
@@ -80,11 +82,11 @@ export async function startCourt(root: HTMLElement) {
       const off = Math.floor((longest - (l.length * 6 - 1)) / 2);
       return cells(l).map((c) => ({ x: c.x + off, y: c.y + i * 8 }));
     });
-    title = { x: Math.round((W - longest * ts) / 2), y: wide ? Math.round(H * 0.15) : Math.round(H * 0.17), s: ts, cells: list, year: { x: 0, y: 0, s: Math.max(2, Math.floor(ts / 2)), cells: cells(SITE.year) } };
+    title = { x: Math.round((W - longest * ts) / 2), y: wide ? Math.round(H * 0.15) : Math.round(H * 0.17), s: ts, cells: list, lit: new Set(list.filter((c) => !list.some((o) => o.x === c.x && o.y === c.y - 1))), year: { x: 0, y: 0, s: Math.max(2, Math.floor(ts / 2)), cells: cells(SITE.year) } };
     title.year.x = Math.round(W / 2 - (SITE.year.length * 6 - 1) * title.year.s / 2);
     title.year.y = title.y - title.year.s * 8 - 2;
 
-    root.style.setProperty('--prompt', `${(wide ? title.y + ts * 16 + 8 : Math.max(title.y + ts * 16 + 8, horizon + 18)) * scale}px`);
+    root.style.setProperty('--prompt', `${(wide ? title.y + ts * 16 + 3 : Math.max(title.y + ts * 16 + 8, horizon + 18)) * scale}px`);
 
     stations.forEach((st, i) => {
       if (wide) {
@@ -98,7 +100,7 @@ export async function startCourt(root: HTMLElement) {
       }
       const a = art[st.art];
       Object.assign(st.el.style, {
-        left: `${(st.x - a.w / 2) * scale}px`, top: `${(st.base - a.h) * scale}px`, width: `${a.w * scale}px`, height: `${(a.h + 15) * scale}px`,
+        left: `${(st.x - a.w / 2) * scale}px`, top: `${(st.base - a.h) * scale}px`, width: `${a.w * scale}px`, height: `${a.h * scale + Math.min(15 * scale, 36)}px`,
       });
     });
     picks.forEach((b, i) => Object.assign(b.style, {
@@ -125,12 +127,15 @@ export async function startCourt(root: HTMLElement) {
     });
     // campus, kept dim so the stations stand out
     const sk = img['campus-skyline'], sw = art['campus-skyline'].w;
-    for (let x = Math.round(W / 2 - sw / 2) - sw * Math.ceil(W / sw / 2); x < W; x += sw) c.drawImage(sk, x, horizon - art['campus-skyline'].h + 6);
-    c.fillStyle = 'rgba(7,3,1,.42)'; c.fillRect(0, horizon - 110, W, 118);
+    const dim = document.createElement('canvas'), d = dim.getContext('2d')!;
+    dim.width = sw; dim.height = sk.height;
+    d.drawImage(sk, 0, 0); d.globalCompositeOperation = 'source-atop'; d.fillStyle = 'rgba(7,3,1,.42)'; d.fillRect(0, 0, sw, sk.height);
+    const sky = c.getImageData(0, 0, W, horizon).data;
+    for (let x = Math.round(W / 2 - sw / 2) - sw * Math.ceil(W / sw / 2); x < W; x += sw) c.drawImage(dim, x, horizon - sk.height + 6);
     // moon
     const mx = Math.round(W * 0.83), my = Math.round(horizon * 0.3), r = 9;
     for (let y = -r; y <= r; y++) for (let x = -r; x <= r; x++) {
-      if (x * x + y * y > r * r) continue;
+      if (x * x + y * y > r * r + r) continue;
       c.fillStyle = (x + 4) ** 2 + (y + 2) ** 2 < 6 || (x - 3) ** 2 + (y - 4) ** 2 < 4 ? C.light : C.cream;
       c.fillRect(mx + x, my + y, 1, 1);
     }
@@ -144,7 +149,7 @@ export async function startCourt(root: HTMLElement) {
       if (y % 3 === 0) { c.fillStyle = 'rgba(246,147,8,.06)'; for (let x = (y * 7) % 5; x < W; x += 5) c.fillRect(x, horizon + y, 2, 1); }
     }
     // a real doubles court seen from behind one end, measured in metres
-    const near = H - 5, far = horizon + (wide ? 24 : 36), shrink = wide ? 0.56 : 0.6;
+    const near = H - 5, far = horizon + (wide ? 24 : 42), shrink = wide ? 0.56 : 0.6;
     const unit = Math.min(W * 0.95, 480) / 6.1, m = (1 / shrink - 1) / 13.4;
     const at = (x: number, y: number) => {
       const k = 1 / (1 + y * m);
@@ -170,18 +175,32 @@ export async function startCourt(root: HTMLElement) {
     line(0, 0, 0, 4.72); line(0, 8.68, 0, 13.4);
     // net
     const l = at(-3.05, 6.7), rt = at(3.05, 6.7), x0 = Math.round(l.x), x1 = Math.round(rt.x), foot = Math.round(l.y), tape = foot - (wide ? 27 : 24);
+    const hem = tape + 2 + Math.floor((foot - tape - 5) / 4) * 4; // the mesh ends on a whole square
     c.fillStyle = 'rgba(7,3,1,.35)'; c.fillRect(x0, foot, x1 - x0, 2);
-    c.fillStyle = 'rgba(252,234,190,.28)';
-    for (let y = tape + 3; y < foot - 7; y++) for (let x = x0; x < x1; x++) if ((x - x0) % 4 === 0 || (y - tape) % 4 === 0) c.fillRect(x, y, 1, 1);
+    c.fillStyle = 'rgba(24,11,4,.86)'; c.fillRect(x0, tape, x1 - x0, hem - tape); // keeps the far court lines from reading as part of the net
+    c.fillStyle = 'rgba(252,234,190,.3)';
+    for (let y = tape + 2; y < hem; y++) for (let x = x0; x < x1; x++) if ((x - x0) % 4 === 0 || (y - tape - 2) % 4 === 0) c.fillRect(x, y, 1, 1);
+    c.fillStyle = C.light; c.fillRect(x0, hem, x1 - x0, 1);
     c.fillStyle = C.white; c.fillRect(x0, tape, x1 - x0, 2);
     for (const x of [x0 - 2, x1]) { c.fillStyle = C.black; c.fillRect(x - 1, tape - 2, 4, foot - tape + 4); c.fillStyle = C.orange; c.fillRect(x, tape - 1, 2, foot - tape + 2); }
     // floodlights
     for (const side of [-1, 1]) {
       const x = Math.round(W / 2 + side * Math.min(W * 0.46, 235)), y = Math.round(horizon - (wide ? 108 : 112));
+      // glow, dithered so it fades in pixels
+      c.fillStyle = 'rgba(246,147,8,.2)';
+      for (let gy = -30; gy <= 30; gy++) for (let gx = -42; gx <= 42; gx++) {
+        if (1 - Math.hypot(gx / 1.4, gy) / 30 > DITHER[(gy + 32) % 4][(gx + 44) % 4] / 16 + 0.1) c.fillRect(x + gx, y + gy, 1, 1);
+      }
       c.fillStyle = C.coal; c.fillRect(x - 1, y, 3, horizon - y);
       c.fillStyle = C.rust; c.fillRect(x - 1, y, 1, horizon - y);
       c.fillStyle = C.coal; c.fillRect(x - 12, y - 6, 25, 12);
       for (let i = 0; i < 4; i++) for (let j = 0; j < 2; j++) { c.fillStyle = C.cream; c.fillRect(x - 10 + i * 6, y - 4 + j * 5, 4, 3); }
+    }
+    // stars only where the sky is still empty
+    const now = c.getImageData(0, 0, W, horizon).data;
+    for (const s of stars) {
+      const i = (Math.round(s.y * horizon * 0.62) * W + Math.min(W - 1, Math.round(s.x * W))) * 4;
+      s.on = now[i] === sky[i] && now[i + 1] === sky[i + 1];
     }
     return b;
   }
@@ -195,7 +214,6 @@ export async function startCourt(root: HTMLElement) {
   let trail: { x: number; y: number }[] = [];
   let flight: { x0: number; y0: number; x1: number; y1: number; h: number; t: number; d: number; done: () => void } | null = null;
   let aimAt: { x: number; y: number } | null = null;
-  const stars = Array.from({ length: 46 }, () => ({ x: Math.random(), y: Math.random(), p: rand(0, 6), s: rand(0.6, 2) }));
   let bird: { x: number; y: number; v: number; next: number } | null = null, birdWait = 2.5;
 
   function set(m: Mode) {
@@ -380,7 +398,7 @@ export async function startCourt(root: HTMLElement) {
       if (f.t === 1) { flight = null; trail = []; f.done(); }
     } else if (mode === 'hub') {
       const r = racket();
-      sh.x = r.x + 8; sh.y = r.y + 26 + Math.sin(t * 3) * 5; sh.a = Math.PI / 2 + Math.sin(t * 2) * 0.2;
+      sh.x = r.x - 2; sh.y = r.y + 34 + Math.sin(t * 3) * 5; sh.a = Math.PI / 2 + Math.sin(t * 2) * 0.2;
     }
 
     for (const s of stations) {
@@ -446,7 +464,7 @@ export async function startCourt(root: HTMLElement) {
     ctx.drawImage(back, 0, 0);
     for (const s of stars) {
       const a = Math.sin(t * s.s + s.p);
-      if (a < -0.3) continue;
+      if (!s.on || a < -0.3) continue;
       ctx.fillStyle = a > 0.6 ? C.cream : C.rust;
       ctx.fillRect(Math.round(s.x * W), Math.round(s.y * horizon * 0.62), 1, 1);
     }
@@ -466,8 +484,8 @@ export async function startCourt(root: HTMLElement) {
       }
     }
     // low board they stand behind; it also covers the gap when they jump
-    ctx.fillStyle = C.coal; ctx.fillRect(-9, foot - 1, W + 18, 7);
-    ctx.fillStyle = C.orange; ctx.fillRect(-9, foot - 1, W + 18, 1);
+    ctx.fillStyle = C.coal; ctx.fillRect(-9, foot - 3, W + 18, 9);
+    ctx.fillStyle = C.orange; ctx.fillRect(-9, foot - 3, W + 18, 1);
 
     if (hasTitle) {
       const { x, y, s } = title, wob = (cx: number) => Math.round(Math.sin(t * 2.2 - cx * 0.22) * 1.6);
@@ -480,7 +498,8 @@ export async function startCourt(root: HTMLElement) {
       const glint = (t * 26) % (title.cells.length ? 90 : 1);
       for (const c of title.cells) {
         const on = Math.abs(c.x + c.y - glint) < 2;
-        ctx.fillStyle = on ? C.white : C.light;
+        if (!on && !title.lit.has(c)) continue;
+        ctx.fillStyle = on ? C.white : C.light; // light catches only the tops of the letters
         ctx.fillRect(x + c.x * s, y + c.y * s + wob(c.x), s, on ? s : 1);
       }
     } else for (const s of stations) {

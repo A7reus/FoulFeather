@@ -107,18 +107,21 @@ async function draw(canvas: HTMLCanvasElement, e: MyEntry, final: boolean) {
   };
   const title = '400 $ "Jersey 15", "Hind Siliguri"', bold = '600 $ "Hind Siliguri"', plain = '400 $ "Hind Siliguri"';
   c.drawImage(frame, 0, 0, 1536, 1024);
-  c.drawImage(ju, 300, 105, 118 * (ju.naturalWidth / ju.naturalHeight), 118);
-  c.fillStyle = '#070301'; c.fillRect(1010, 122, 260, 88);
-  c.drawImage(batch, 1025, 134, 230, 230 * 120 / 422);
   text(`${SITE.name} ${SITE.year}`, 175, title, 54, '#b35f00', 440);
+  let half = c.measureText(`${SITE.name} ${SITE.year}`).width / 2;
   text(SITE.tagline, 215, plain, 25, '#070301', 440);
+  half = Math.max(half, c.measureText(SITE.tagline).width / 2) + 40; // both logos sit 40px from the words
+  const jw = 118 * (ju.naturalWidth / ju.naturalHeight);
+  c.drawImage(ju, mid - half - jw, 105, jw, 118);
+  c.fillStyle = '#070301'; c.fillRect(mid + half, 122, 260, 88);
+  c.drawImage(batch, mid + half + 15, 134, 230, 230 * 120 / 422);
   text(`Certificate of ${e.award === 'Participant' ? 'Participation' : 'Achievement'}`, 345, title, 76);
   text('presented to', 408, plain, 30);
   text(e.player, 500, bold, 74, '#b35f00');
   c.fillStyle = '#f69308'; c.fillRect(368, 528, 800, 4);
   text(e.award === 'Participant' ? 'for taking part in' : `${e.award}s of`, 586, plain, 30);
   text(`${DIVISIONS[e.division]} with ${e.partner}`, 634, bold, 36);
-  text(`Team ${e.team}`, 680, plain, 30);
+  text(/^team\b/i.test(e.team) ? e.team : `Team ${e.team}`, 680, plain, 30);
   c.imageSmoothingEnabled = false;
   c.drawImage(medal, mid - medal.width, 716, medal.width * 2, medal.height * 2);
   c.imageSmoothingEnabled = true;

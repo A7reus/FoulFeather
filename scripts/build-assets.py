@@ -73,8 +73,10 @@ def cut(a, n):
     return [np.where((owner == i)[..., None], a, (255, 0, 255)) for i in range(n)]
 
 
-def sheet(name, n, cell, anchor="center", colors=48, out=None, pick=None):
+def sheet(name, n, cell, anchor="center", colors=48, out=None, pick=None, after=None):
     frames = [pixelate(f, cell) for f in cut(load(name), n)]
+    if after:
+        frames = [after(f) for f in frames]
     if pick is not None:
         frames = [frames[i] for i in pick]
     boxes = [bbox(f[..., 3] > 0) for f in frames]
@@ -98,22 +100,46 @@ def sheet(name, n, cell, anchor="center", colors=48, out=None, pick=None):
     save(out or name, out_arr, colors, frames=len(frames), ax=int(L))
 
 
-def single(name, cell, out=None, region=None, colors=48):
+def tile_tree(p):
+    """The campus strip ends mid-tree. Finish the tree on the next repeat by mirroring its left side."""
+    w = p.shape[1]
+    for i in range(13):
+        col = p[:64, 291 - i]
+        dark = np.where((col[:, 3] > 0) & (col[:, 0] < 115))[0]
+        if not len(dark):
+            break
+        end = next((y for y in range(dark[0], 64) if col[y, 3] == 0 or col[y, 0] >= 115), 64)
+        p[dark[0]:end, i] = col[dark[0]:end]
+    return p
+
+
+def light_marks(p):
+    """Loose all-dark doodles (dizzy swirl, jump lines) vanish on the dark pages, so draw them in amber."""
+    labels, count = ndimage.label(ndimage.binary_dilation(p[..., 3] > 0, iterations=2))
+    for l in range(1, count + 1):
+        m = (labels == l) & (p[..., 3] > 0)
+        if m.any() and p[m][:, 0].max() < 110:
+            p[m] = (234, 179, 93, 255)
+    return p
+
+
+def single(name, cell, out=None, region=None, colors=48, after=None):
     a = load(name)
     if region:
         a = a[region[1]:region[3], region[0]:region[2]]
     p = pixelate(a, cell)
     x0, y0, x1, y1 = bbox(p[..., 3] > 0)
-    save(out or name, p[y0:y1, x0:x1], colors)
+    p = p[y0:y1, x0:x1]
+    save(out or name, after(p) if after else p, colors)
 
 
 for who in "mf":
     single(f"player-{who}-idle", 10.2)
     sheet(f"player-{who}-poses", 4, 5.35, "torso")
-sheet("mascot", 4, 4.1)
+sheet("mascot", 4, 4.1, after=light_marks)
 sheet("umpire", 3, 6.7, "left")
 sheet("bird-fly", 4, 9.2, "right", 16)
-single("campus-skyline", 4.6)
+single("campus-skyline", 4.6, after=tile_tree)
 single("foliage", 6.05, colors=24)
 single("crowd", 5.2)
 W = H = 1254 // 2
