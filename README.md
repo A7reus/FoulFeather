@@ -41,7 +41,7 @@ Without a database the site shows labelled sample data.
 **3. Netlify**
 
 1. Import this repository. The build settings come from `netlify.toml`.
-2. Add the two variables from `.env.example`, then deploy again. They are read at build time.
+2. Add `PUBLIC_SUPABASE_URL` and `PUBLIC_SUPABASE_KEY` (see `.env.example`), then deploy again. They are read at build time.
 
 **4. First visit to `/admin`**
 
