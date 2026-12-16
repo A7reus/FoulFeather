@@ -63,6 +63,10 @@ const icon = { '/': 'M2 3h12v10H2zM8 3v10M2 8h12', '/register': 'M3 2h10v12H3zM6
           <img class="ju" src="/logos/ju.svg" alt="Jahangirnagar University" width="252" height="302" loading="lazy" />
         </div>
         <p><strong>{SITE.name} {SITE.year}</strong><br />Organised by {SITE.organiser}<br />{SITE.department}<br />{SITE.university}, {SITE.address}</p>
+        <ul class="foot-links">
+          <li hidden><a id="event-link">Event page</a></li>
+          {SITE.links.map(([text, href]) => <li><a href={href}>{text}</a></li>)}
+        </ul>
       </div>
     </footer>
     <nav class="tabs" aria-label="Main">
@@ -78,6 +82,16 @@ const icon = { '/': 'M2 3h12v10H2zM8 3v10M2 8h12', '/register': 'M3 2h10v12H3zM6
     <script>
       import { start } from '../scripts/fx';
       start();
+      // Most pages are static, so the event link is looked up once the footer is near.
+      const event = document.querySelector<HTMLAnchorElement>('#event-link')!;
+      new IntersectionObserver(async ([seen], watch) => {
+        if (!seen.isIntersecting) return;
+        watch.disconnect();
+        try {
+          const { event_url } = await (await import('../lib/api')).getSettings();
+          if (event_url) { event.href = event_url; event.parentElement!.hidden = false; }
+        } catch {} // offline: the link stays hidden
+      }, { rootMargin: '600px' }).observe(document.querySelector('.foot')!);
     </script>
   </body>
 </html>

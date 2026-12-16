@@ -34,6 +34,7 @@ const stands = [['register', 'Register'], ['bracket', 'Bracket'], ['certificates
     <h2 class="rise">Find a partner. Pick up a racket.</h2>
     <p class="lead rise">{SITE.tagline} {SITE.year}, hosted by {SITE.organiser}, {SITE.university}.</p>
     <dl class="facts rise">{facts.map(([k, v]) => <div><dt>{k}</dt><dd>{v}</dd></div>)}</dl>
+    {s.event_url && <p class="actions event rise"><a class="btn" href={s.event_url}>Event page</a></p>}
     <div class="cards two">
       {(['men', 'women'] as const).map((d) => (
         <article class="card division rise">

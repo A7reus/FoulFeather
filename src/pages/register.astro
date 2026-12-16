@@ -10,5 +10,7 @@ if (!down) cache(Astro);
 ---
 <Base title="Register" description={`Enter a doubles team. ৳${settings.fee} per team.`}>
   <Banner title="Register" text={`One entry per team, ৳${settings.fee}.`} art="station-register" />
-  <div class="wrap narrow"><Register client:load settings={settings} down={down} /></div>
+  <div class="wrap narrow"><Register client:load settings={settings} down={down} />
+    {settings.event_url && <p class="center"><a href={settings.event_url} target="_blank" rel="noopener">See the event page</a></p>}
+  </div>
 </Base>
