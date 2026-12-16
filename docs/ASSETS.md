@@ -183,7 +183,7 @@ Landscape image, 1536x1024. A dramatic full scene: the two badminton players fro
 | Asset | Source |
 |---|---|
 | Aterrador 32 logo | Your SVG. The black square is removed and the empty margin trimmed. |
-| JU logo | SVG from Wikipedia, matching the emblem on juniv.edu. Kept unaltered, on a white plaque because it is thin blue line art. It is the only blue on the site. |
+| JU logo | SVG from Wikipedia, matching the emblem on juniv.edu. The file is unaltered: certificates show it in its own blue, and the dark footer shows it in solid white. |
 | FoulFeather title and favicon | Made in code, so a name change is a text edit |
 | Court, net, sky, stars, moon, floodlight glow | Code |
 | Buttons, panels, form fields, icons, page transitions, dust, confetti | Code |
