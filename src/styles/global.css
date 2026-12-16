@@ -55,13 +55,23 @@ button { cursor: pointer; touch-action: manipulation; } a { touch-action: manipu
 .sample-bar { margin: 0; padding: 4px 12px; text-align: center; background: var(--cream); color: var(--black); font-size: .85rem; } .sample-bar { height: 28px; white-space: nowrap; overflow: hidden; } .home:has(.sample-bar) .top { top: 28px; } .home:has(.sample-bar) .court { height: calc(100svh - var(--tabs) - 28px); }
 .tabs { position: fixed; inset: auto 0 0; z-index: 30; display: grid; grid-template-columns: repeat(5, 1fr); height: var(--tabs); padding-bottom: env(safe-area-inset-bottom); background: var(--black); border-top: 4px solid var(--rust); }
 .tabs a { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; color: var(--soft); text-decoration: none; font: 400 .88rem/1 var(--head); } .tabs a[aria-current] { color: var(--orange); }
-.tab-shuttle { position: absolute; top: -18px; transform: translateX(-50%); margin-left: 0; --w: 28px; --n: 1; --f: 0; width: 28px; height: 27px; background-image: url(/art/shuttle-s.webp); rotate: 90deg; z-index: 1; }
+.tab-shuttle { position: absolute; top: -32px; translate: -50%; --w: 28px; --n: 1; --f: 0; width: 28px; height: 27px; background-image: url(/art/shuttle-s.webp); rotate: 90deg; z-index: 1; }
 .tabs a:nth-child(1) .tab-shuttle { left: 10%; } .tabs a:nth-child(2) .tab-shuttle { left: 30%; } .tabs a:nth-child(3) .tab-shuttle { left: 50%; } .tabs a:nth-child(4) .tab-shuttle { left: 70%; } .tabs a:nth-child(5) .tab-shuttle { left: 90%; }
 @media (min-width: 860px) { .tabs { display: none; } .top-nav { display: flex; } body { padding-bottom: 0; } :root { --tabs: 0px; } }
-/* Netlify's free plan pins a 194x64 badge to the bottom right: keep the tabs clear of it */
+/* Netlify's free plan pins a 194x64 badge to the bottom right. Phones move the tabs to the top; wider screens keep them beside it. */
 @media (max-width: 599px) {
-  :root:has(script[data-nf-variant]) { --badge: max(60px, env(safe-area-inset-bottom)); --tabs: calc(62px + var(--badge)); }
-  :root:has(script[data-nf-variant]) .tabs { padding-bottom: var(--badge); }
+  :root:has(script[data-nf-variant]) { --tabs: 0px; --bar: 62px; scroll-padding-top: 82px; }
+  :root:has(script[data-nf-variant]) body > * { order: 1; }
+  :root:has(script[data-nf-variant]) body > :is(.sample-bar, .top) { order: -2; }
+  :root:has(script[data-nf-variant]) .top { position: relative; top: 0; border: 0; }
+  :root:has(script[data-nf-variant]) .tabs { order: -1; position: sticky; inset: 0 auto auto; flex: none; height: var(--bar); padding: 0; border: 0; border-bottom: 4px solid var(--rust); }
+  :root:has(script[data-nf-variant]) .tab-shuttle { top: auto; bottom: -27px; rotate: -90deg; }
+  :root:has(script[data-nf-variant]) .court { height: calc(100svh - var(--top) - var(--bar)); }
+  :root:has(script[data-nf-variant]) .court[data-mode=hub] .court-prompt { top: 24px; }
+  :root:has(script[data-nf-variant]) .court .court-skip { right: auto; left: 12px; }
+  :root:has(script[data-nf-variant]) .court .court-replay { bottom: 66px; }
+  :root:has(script[data-nf-variant]) .toast { bottom: 70px; }
+  :root:has(script[data-nf-variant]) .foot-in { padding-bottom: 76px; }
 }
 @media (min-width: 600px) and (max-width: 859px) {
   :root:has(script[data-nf-variant]) .tabs { right: 194px; }

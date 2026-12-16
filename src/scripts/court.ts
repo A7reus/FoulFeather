@@ -50,7 +50,7 @@ export async function startCourt(root: HTMLElement) {
   }));
 
   // ------------------------------------------------------------ layout
-  let W = 0, H = 0, scale = 1, wide = false, horizon = 0, floor = 0, px = 0, title: { x: number; y: number; s: number; cells: { x: number; y: number }[] };
+  let W = 0, H = 0, scale = 1, wide = false, horizon = 0, floor = 0, pickFloor = 0, px = 0, title: { x: number; y: number; s: number; cells: { x: number; y: number }[] };
   let back: HTMLCanvasElement;
   const stations: Station[] = [...root.querySelectorAll<HTMLAnchorElement>('.station')].map((el) =>
     ({ el, art: `station-${el.dataset.station}` as Name, x: 0, base: 0, drop: 0, vy: 0, shake: 0, landed: true }));
@@ -67,6 +67,12 @@ export async function startCourt(root: HTMLElement) {
     floor = H - (wide ? 10 : 12);
     horizon = wide ? H - 120 : Math.round(H * 0.42);
     px = wide ? Math.round(W * 0.5) - 8 : Math.round(W / 2) - 8;
+
+    pickFloor = floor;
+    if (cw < 600 && document.querySelector('script[data-nf-variant]')) { // keep feet clear of Netlify's badge
+      pickFloor = Math.min(floor, Math.round(H - 64 / scale));
+      px = Math.min(px, Math.round((cw - 186) / scale) - 32);
+    }
 
     const longest = Math.max(...SITE.titleLines.map((l) => l.length)) * 6 - 1;
     const ts = Math.max(2, Math.floor(Math.min(W * 0.92 / longest, wide ? H * 0.3 / 15 : 6)));
@@ -94,7 +100,7 @@ export async function startCourt(root: HTMLElement) {
       });
     });
     picks.forEach((b, i) => Object.assign(b.style, {
-      left: `${(W / 2 + (i ? 46 : -46) - 42) * scale}px`, top: `${(floor - 120) * scale}px`, width: `${84 * scale}px`, height: `${128 * scale}px`,
+      left: `${(W / 2 + (i ? 46 : -46) - 42) * scale}px`, top: `${(pickFloor - 120) * scale}px`, width: `${84 * scale}px`, height: `${128 * scale}px`,
     }));
     Object.assign(aim.style, { left: `${(px - 34) * scale}px`, top: `${(floor - 100) * scale}px`, width: `${82 * scale}px`, height: `${110 * scale}px` });
     back = paintBack();
@@ -413,10 +419,10 @@ export async function startCourt(root: HTMLElement) {
     ctx.save(); ctx.translate(Math.round(x), Math.round(y)); ctx.rotate(Math.round(a * 8 / Math.PI) * Math.PI / 8);
     ctx.drawImage(img[n], -art[n].w >> 1, -art[n].h >> 1); ctx.restore();
   }
-  function person(w: 'm' | 'f', x: number, y: number, p: number) {
+  function person(w: 'm' | 'f', x: number, y: number, p: number, ground = floor) {
     ctx.fillStyle = 'rgba(7,3,1,.5)';
     const sw = Math.round(30 - Math.min(16, hop / 2));
-    ctx.fillRect(x - sw, floor - 1, sw * 2, 3); ctx.fillRect(x - sw + 5, floor - 2, sw * 2 - 10, 5);
+    ctx.fillRect(x - sw, ground - 1, sw * 2, 3); ctx.fillRect(x - sw + 5, ground - 2, sw * 2 - 10, 5);
     const breathe = Math.sin(t * 3.2) > 0.3 ? 1 : 0;
     if (p < 0) spr(`player-${w}-idle`, 0, x - 33, y - art[`player-${w}-idle`].h + 2 - breathe);
     else spr(`player-${w}-poses`, p, x - art[`player-${w}-poses`].ax, y - art[`player-${w}-poses`].h + 2 + (p === 2 ? 14 : 0) - (p === 0 ? breathe : 0));
@@ -486,8 +492,8 @@ export async function startCourt(root: HTMLElement) {
     }
 
     if (mode === 'pick') {
-      person('m', W / 2 - 46, floor, -1);
-      person('f', W / 2 + 46, floor, -1);
+      person('m', W / 2 - 46, pickFloor, -1, pickFloor);
+      person('f', W / 2 + 46, pickFloor, -1, pickFloor);
     } else {
       if (mode === 'serve') { // target ring
         const r = racket(), near = Math.abs(sh.y - r.y) < 40, q = near ? 11 : 14 + Math.round(Math.sin(t * 6) * 2);
