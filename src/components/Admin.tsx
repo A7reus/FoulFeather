@@ -279,6 +279,7 @@ function SettingsForm({ say }: { say: Say }) {
       {text('dates', 'Tournament dates')}
       {text('venue', 'Venue')}
       <label class="field"><span>Fee per team (৳)</span><input type="number" min={0} value={s.fee} onInput={(e) => set({ fee: Math.max(0, +e.currentTarget.value || 0) })} /></label>
+      <label class="field"><span>Event link</span><input type="url" inputMode="url" placeholder="https://" pattern="https?://\S+" title="A full link starting with https://" maxLength={500} value={s.event_url} onInput={(e) => set({ event_url: e.currentTarget.value.trim() })} /><small>Shown on the home page, register page and footer. Leave empty to hide it.</small></label>
       {text('bkash', 'bKash number', 'Leave empty to hide bKash')}
       {text('nagad', 'Nagad number', 'Leave empty to hide Nagad')}
       {text('contact', 'Contact for questions', 'Shown publicly while registration is closed')}

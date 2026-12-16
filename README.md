@@ -25,7 +25,7 @@ Without a database the site shows labelled sample data.
 **1. Supabase**
 
 1. Create a project at [supabase.com](https://supabase.com). Singapore is the closest region to Dhaka.
-2. Open the SQL editor, paste all of `supabase/migrations/20261216000000_init.sql` and run it once.
+2. Open the SQL editor, run each file in `supabase/migrations/` once, oldest first.
 3. Add each admin's Google address, in lowercase:
    ```sql
    insert into public.admins values ('someone@gmail.com');
@@ -45,7 +45,7 @@ Without a database the site shows labelled sample data.
 
 **4. First visit to `/admin`**
 
-Under Settings, add the bKash or Nagad number, dates and venue, then open registration.
+Under Settings, add the bKash or Nagad number, dates, venue and event link, then open registration.
 
 ## Running the tournament
 
@@ -61,6 +61,7 @@ Group ranking: wins, then head-to-head if exactly two teams are level, then game
 | What | Where |
 |---|---|
 | Tournament name, year, organiser | `src/config.ts`, then run `python3 scripts/build-assets.py` for the link preview |
+| Footer links | `links` in `src/config.ts` |
 | Certificate wording, signatures, layout | `draw()` in `src/components/Certificates.tsx` |
 | Ranking rules and draw | `src/lib/fixtures.ts` |
 | Colours | top of `src/styles/global.css` |

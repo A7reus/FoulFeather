@@ -1,4 +1,4 @@
--- FoulFeather database. Paste this whole file into the Supabase SQL editor once.
+-- FoulFeather database. Run the files in this folder once each, oldest first.
 -- Personal data (teams, players) is readable by admins only. Everything public
 -- goes through public_teams, matches, posts and settings.
 

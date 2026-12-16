@@ -9,7 +9,7 @@ export const connected = !!(SUPABASE_URL && SUPABASE_KEY);
 
 export const DEFAULTS: Settings = {
   dates: 'To be announced', venue: 'To be announced', deadline: null,
-  registration_open: false, certificates_open: false, fee: 200, bkash: '', nagad: '', contact: '',
+  registration_open: false, certificates_open: false, fee: 200, bkash: '', nagad: '', contact: '', event_url: '',
 };
 
 async function rest<T>(path: string, init?: RequestInit): Promise<T> {

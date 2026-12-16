@@ -27,9 +27,14 @@ const join = (c, p) => c.rpc('register_team', { p });
 
 execSync(`docker exec -i supabase_db_${process.cwd().split('/').pop()} psql -U postgres -v ON_ERROR_STOP=1`, { input: "insert into public.admins values ('boss@example.com'); truncate public.teams, public.matches, public.posts cascade;" });
 
-// registration
+// event link
 await bad(join(anon, entry(1)), /closed/);
 const boss = await person('boss@example.com');
+await good(boss.from('settings').update({ event_url: 'https://example.com/event' }).eq('id', 1));
+assert.equal((await good(anon.from('settings').select('event_url').single())).event_url, 'https://example.com/event');
+await bad(boss.from('settings').update({ event_url: 'javascript:alert(1)' }).eq('id', 1), /check/);
+
+// registration
 await good(boss.from('settings').update({ registration_open: true }).eq('id', 1));
 assert.match(await good(join(anon, entry(1))), /^FF-M-[0-9A-F]{6}$/);
 await bad(join(anon, entry(2, { trx_id: 'trx00001' })), /transaction ID/);

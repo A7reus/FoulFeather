@@ -4,7 +4,7 @@ export const DIVISIONS: Record<Division, string> = { men: "Men's doubles", women
 export interface Settings {
   dates: string; venue: string; deadline: string | null;
   registration_open: boolean; certificates_open: boolean;
-  fee: number; bkash: string; nagad: string; contact: string;
+  fee: number; bkash: string; nagad: string; contact: string; event_url: string;
 }
 export interface Team { id: string; division: Division; name: string; player1: string; player2: string }
 export type Side = 'a' | 'b';

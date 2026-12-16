@@ -9,4 +9,10 @@ export const SITE = {
   department: 'Department of Computer Science and Engineering',
   university: 'Jahangirnagar University',
   address: 'Savar, Dhaka-1342',
+  links: [ // shown in the footer. The event link is set on the admin page.
+    ['Aterrador 32', 'https://aterrador32.vercel.app'],
+    ['Facebook page', 'https://facebook.com/aterrador32'],
+    ['aterrador32@gmail.com', 'mailto:aterrador32@gmail.com'],
+    ['Jahangirnagar University', 'https://www.juniv.edu'],
+  ],
 };
