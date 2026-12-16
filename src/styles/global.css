@@ -69,7 +69,7 @@ button { cursor: pointer; touch-action: manipulation; } a { touch-action: manipu
 }
 .foot { margin-top: 48px; } .foot-plants { height: 126px; background: url(/art/foliage.webp) center bottom / 506px 126px repeat-x; image-rendering: pixelated; }
 .foot-in { background: #21140b; padding: 24px 16px 32px; display: flex; flex-wrap: wrap; gap: 20px 48px; justify-content: center; align-items: center; } .foot-in p { margin: 0; font-size: .95rem; color: var(--soft); } .foot-in strong { color: var(--white); }
-.foot-logos { display: flex; align-items: center; gap: 24px; } .foot-logos > img { width: 170px; } .plaque { background: var(--white); padding: 8px; } .plaque img { height: 84px; width: auto; }
+.foot-logos { display: flex; align-items: center; gap: 24px; } .foot-logos > img { width: 170px; } .foot-logos > .ju { width: 110px; filter: brightness(0) invert(1); } /* blue line art, shown in white on the dark footer */
 
 /* home court */
 .court { position: relative; height: calc(100svh - var(--tabs)); min-height: 270px; max-height: 1300px; overflow: hidden; background: var(--black); user-select: none; -webkit-user-select: none; }
