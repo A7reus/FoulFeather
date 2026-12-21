@@ -26,7 +26,8 @@ Without a database the site shows labelled sample data.
 
 1. Create a project at [supabase.com](https://supabase.com). Singapore is the closest region to Dhaka.
 2. Open the SQL editor, run each file in `supabase/migrations/` once, oldest first.
-3. Add each admin's Google address, in lowercase:
+3. Under Authentication > Auth Hooks, add a **Before User Created** hook of type Postgres, schema `public`, function `before_user_created`. Only @juniv.edu accounts and admins can then sign up. Registering needs a @juniv.edu account either way.
+4. Add each admin's Google address, in lowercase. Admins may use any Google account:
    ```sql
    insert into public.admins values ('someone@gmail.com');
    ```

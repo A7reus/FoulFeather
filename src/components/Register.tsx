@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
-import { connected, registerTeam, type Entry } from '../lib/api';
+import { connected, type Entry } from '../lib/api';
+import { db, isJuniv, ok, signIn, signInError, signOut, useUser } from '../lib/auth';
 import { dateTime } from '../lib/format';
 import { DIVISIONS, type Division, type Settings } from '../lib/types';
 import { feathers, sound, store } from '../scripts/fx';
@@ -20,6 +21,7 @@ function checkPlayer(p: Player, other?: Player): Errors {
   else if (other && other.student_id.trim().toUpperCase() === p.student_id.trim().toUpperCase()) e.student_id = 'Both players have the same student ID.';
   if (!/^01[3-9]\d{8}$/.test(phone(p.phone))) e.phone = 'Enter an 11-digit mobile number, like 01712345678.';
   if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(p.email.trim())) e.email = 'Enter a valid email address.';
+  else if (!isJuniv(p.email)) e.email = 'Use a @juniv.edu email address.';
   else if (other && other.email.trim().toLowerCase() === p.email.trim().toLowerCase()) e.email = 'Each player needs their own email.';
   return e;
 }
@@ -36,6 +38,11 @@ export default function Register({ settings: s, down }: { settings: Settings; do
   const [busy, setBusy] = useState(false);
   const [ref, setRef] = useState('');
   const box = useRef<HTMLFormElement>(null);
+  const user = useUser();
+  const [admin, setAdmin] = useState<boolean>();
+  const [signFail, setSignFail] = useState('');
+  const mine = user?.email?.toLowerCase() ?? '';
+  const locked = !!user && admin === false; // player 1 is the signed-in student
 
   useEffect(() => {
     try {
@@ -45,6 +52,12 @@ export default function Register({ settings: s, down }: { settings: Settings; do
     const d = new URLSearchParams(location.search).get('d');
     if (d === 'men' || d === 'women') setDivision(d);
   }, []);
+  useEffect(() => { setSignFail(signInError()); }, []);
+  useEffect(() => {
+    setAdmin(undefined);
+    if (user) ok(db.rpc('is_admin')).then((a) => setAdmin(!!a), () => setAdmin(false));
+  }, [user]);
+  useEffect(() => { if (locked) setPlayers((ps) => [{ ...ps[0], email: mine }, ps[1]]); }, [locked, mine]);
   useEffect(() => { if (division) store('session', DRAFT, JSON.stringify({ division, players, name: team.name })); }, [division, players, team.name]);
 
   const late = !!s.deadline && Date.now() > Date.parse(s.deadline);
@@ -57,9 +70,28 @@ export default function Register({ settings: s, down }: { settings: Settings; do
           <p>{down ? 'Please refresh in a minute.' : late ? 'The deadline has passed.' : 'Watch the news page for the date.'}</p>
           {!late && !down && <><h3>Have these ready</h3><ul>
             <li>Name, batch, student ID and phone for both players</li>
-            <li>A Google account email for each player, used later for certificates</li>
+            <li>A @juniv.edu Google account for each player. You sign in with it to register and to get certificates.</li>
             <li>৳{s.fee} for the team, paid by bKash or Nagad</li>
           </ul></>}
+          {s.contact && <p>Questions: {s.contact}</p>}
+        </div>
+      </div>
+    );
+  }
+
+  if (connected && (user === undefined || (user && admin === undefined))) return <p class="loading">Checking your sign-in</p>;
+  if (connected && (!user || (!isJuniv(mine) && !admin))) {
+    return (
+      <div class="card notice">
+        <Sprite name="umpire" frame={0} scale={2} />
+        <div>
+          <h2>{user ? 'Use your university account' : 'Sign in to register'}</h2>
+          <p>{user ? <>{user.email} is not a @juniv.edu account.</> : 'Sign in with your @juniv.edu Google account. Your partner needs one too.'}</p>
+          {signFail && <p class="alert" role="alert">{signFail}</p>}
+          <p class="actions"><button type="button" class="btn" onClick={async () => {
+            if (user) await signOut();
+            const { error } = await signIn(true); if (error) setSignFail(error.message);
+          }}>{user ? 'Use another account' : 'Sign in with Google'}</button></p>
           {s.contact && <p>Questions: {s.contact}</p>}
         </div>
       </div>
@@ -106,11 +138,11 @@ export default function Register({ settings: s, down }: { settings: Settings; do
     for (const i of [0, 1]) if (Object.keys(checkPlayer(players[i], players[1 - i])).length) { move(i + 1); return fault(checkPlayer(players[i], players[1 - i])); }
     setBusy(true); setFail('');
     try {
-      const code = await registerTeam({ division, ...team, players } as Entry);
+      const code = await ok(db.rpc('register_team', { p: { division, ...team, players } as Entry })) as string;
       store('session', DRAFT, '');
       setRef(code); sound.win(); feathers(innerWidth / 2, innerHeight / 3, 18, 180);
     } catch (err) {
-      fault({}, err instanceof TypeError || (err as Error).name === 'TimeoutError' ? 'No connection. Your details are still here, so try again.' : (err as Error).message);
+      fault({}, /fetch|network|timeout/i.test((err as Error).message) ? 'No connection. Your details are still here, so try again.' : (err as Error).message);
     } finally { setBusy(false); }
   }
 
@@ -130,13 +162,15 @@ export default function Register({ settings: s, down }: { settings: Settings; do
         {field('batch', 'Batch', p.batch, set('batch'), { maxLength: 20, placeholder: 'e.g. 32' })}
         {field('student_id', 'Student ID', p.student_id, set('student_id'), { maxLength: 25, autocapitalize: 'characters' })}
         {field('phone', 'Mobile number', p.phone, set('phone'), { type: 'tel', inputMode: 'tel', maxLength: 20, autocomplete: i ? 'off' : 'tel' })}
-        {field('email', 'Google account email', p.email, set('email'), { type: 'email', inputMode: 'email', maxLength: 120, autocomplete: i ? 'off' : 'email' }, 'You will sign in with this to get the certificate')}
+        {field('email', 'University email', p.email, set('email'), { type: 'email', inputMode: 'email', maxLength: 120, autocomplete: 'off', placeholder: 'name@juniv.edu', readOnly: i === 0 && locked },
+          i === 0 && locked ? 'The account you signed in with' : `${i ? 'Their' : 'Your'} @juniv.edu Google account, used later to get the certificate.`)}
       </div>
     );
   };
 
   return (
     <form class="entry" ref={box} onSubmit={next} noValidate>
+      {user && <p class="row who"><span>Signed in as {user.email}</span><button type="button" class="btn small ghost" onClick={() => signOut()}>Sign out</button></p>}
       <ol class="rally" aria-label={`Step ${step + 1} of 4`}>
         {STEPS.map((t, i) => <li class={i < step ? 'won' : i === step ? 'now' : ''} aria-current={i === step ? 'step' : undefined}><b>{i + 1}</b><span>{t}</span></li>)}
         <i class="sprite rally-shuttle" key={step} style={`--s:${step}`} aria-hidden="true" />

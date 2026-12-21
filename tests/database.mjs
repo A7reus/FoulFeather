@@ -21,35 +21,43 @@ async function person(email, google = true) {
 }
 const entry = (n, over = {}) => ({
   division: 'men', name: `Team ${n}`, pay_method: 'bkash', trx_id: `TRX${String(n).padStart(5, '0')}`, pay_from: '01712345678',
-  players: [1, 2].map((s) => ({ name: `Player ${n}-${s}`, batch: '32', student_id: `id-${n}-${s}`, phone: '+880 1712-345678', email: `P${n}.${s}@Example.com` })), ...over,
+  players: [1, 2].map((s) => ({ name: `Player ${n}-${s}`, batch: '32', student_id: `id-${n}-${s}`, phone: '+880 1712-345678', email: `P${n}.${s}@JUNIV.edu` })), ...over,
 });
 const join = (c, p) => c.rpc('register_team', { p });
+const people = {};
+const signer = async (n) => (people[n] ??= await person(`p${n}.1@juniv.edu`)); // player 1 of team n
 
 execSync(`docker exec -i supabase_db_${process.cwd().split('/').pop()} psql -U postgres -v ON_ERROR_STOP=1`, { input: "insert into public.admins values ('boss@example.com'); truncate public.teams, public.matches, public.posts cascade;" });
 
-// event link
-await bad(join(anon, entry(1)), /closed/);
+// sign-up: only @juniv.edu accounts, plus admins on any address
+await bad(client(env.PUBLISHABLE_KEY).auth.signUp({ email: 'outsider@gmail.com', password: 'local-test-only' }), /juniv/); // admin-made accounts skip the hook
+await bad(join(anon, entry(1)), /sign in/);
+await bad(join(await signer(1), entry(1)), /closed/);
 const boss = await person('boss@example.com');
+
+// event link
 await good(boss.from('settings').update({ event_url: 'https://example.com/event' }).eq('id', 1));
 assert.equal((await good(anon.from('settings').select('event_url').single())).event_url, 'https://example.com/event');
 await bad(boss.from('settings').update({ event_url: 'javascript:alert(1)' }).eq('id', 1), /check/);
 
 // registration
 await good(boss.from('settings').update({ registration_open: true }).eq('id', 1));
-assert.match(await good(join(anon, entry(1))), /^FF-M-[0-9A-F]{6}$/);
-await bad(join(anon, entry(2, { trx_id: 'trx00001' })), /transaction ID/);
-await bad(join(anon, entry(2, { name: 'team 1' })), /name/);
-await bad(join(anon, entry(2, { players: entry(1).players })), /already registered/);
-await bad(join(anon, entry(2, { players: [entry(2).players[0], { ...entry(2).players[1], phone: '123' }] })), /not valid/);
-await bad(join(anon, entry(2, { players: [entry(2).players[0]] })), /not valid/);
-await bad(join(anon, entry(2, { division: 'mixed' })), /not valid/);
-for (let n = 2; n <= 9; n++) await good(join(anon, entry(n)));
+await bad(join(await signer(1), entry(2)), /one of the two players/);
+await bad(join(await signer(2), entry(2, { players: [entry(2).players[0], { ...entry(2).players[1], email: 'friend@gmail.com' }] })), /juniv/);
+assert.match(await good(join(await signer(1), entry(1))), /^FF-M-[0-9A-F]{6}$/);
+await bad(join(await signer(2), entry(2, { trx_id: 'trx00001' })), /transaction ID/);
+await bad(join(await signer(2), entry(2, { name: 'team 1' })), /name/);
+await bad(join(await signer(1), entry(2, { players: entry(1).players })), /already registered/);
+await bad(join(await signer(2), entry(2, { players: [entry(2).players[0], { ...entry(2).players[1], phone: '123' }] })), /not valid/);
+await bad(join(await signer(2), entry(2, { players: [entry(2).players[0]] })), /not valid/);
+await bad(join(await signer(2), entry(2, { division: 'mixed' })), /not valid/);
+for (let n = 2; n <= 9; n++) await good(join(await signer(n), entry(n)));
 await good(boss.from('settings').update({ deadline: '2020-01-01T00:00:00Z' }).eq('id', 1));
-await bad(join(anon, entry(10)), /deadline/);
+await bad(join(await signer(10), entry(10)), /deadline/);
 await good(boss.from('settings').update({ deadline: null }).eq('id', 1));
 
 // privacy: visitors, participants and fake admins see no personal data
-const p1 = await person('p1.1@example.com'), fake = await person('p2.1@example.com', false);
+const p1 = await signer(1), fake = await person('fake@juniv.edu', false);
 for (const c of [anon, p1, fake]) {
   for (const t of ['teams', 'players', 'admins']) await none(c.from(t).select('*'));
   assert.deepEqual(await good(c.from('public_teams').select('*')), []);
@@ -69,7 +77,7 @@ const teams = await good(boss.from('teams').select('*, players(*)').order('creat
 assert.equal(teams.length, 9);
 assert.equal(teams[0].players[0].phone, '01712345678');
 await good(boss.from('teams').update({ status: 'rejected' }).eq('id', teams[8].id));
-await good(join(anon, entry(9, { name: 'Team 9 again' })));
+await good(join(boss, entry(9, { name: 'Team 9 again' }))); // admins may enter a team for someone
 await bad(boss.from('teams').update({ status: 'pending' }).eq('id', teams[8].id));
 await good(boss.from('teams').update({ status: 'approved' }).neq('status', 'rejected'));
 const open = await good(anon.from('public_teams').select('*'));
