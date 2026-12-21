@@ -53,4 +53,3 @@ export interface Entry {
   division: Division; name: string; pay_method: string; trx_id: string; pay_from: string;
   players: { name: string; batch: string; student_id: string; phone: string; email: string }[];
 }
-export const registerTeam = (p: Entry) => rest<string>('rpc/register_team', { method: 'POST', body: JSON.stringify({ p }) });

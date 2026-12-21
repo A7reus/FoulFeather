@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { SITE } from '../config';
 import { connected, getSettings } from '../lib/api';
-import { db, message, ok, signIn, signOut, useUser } from '../lib/auth';
+import { db, message, ok, signIn, signInError, signOut, useUser } from '../lib/auth';
 import { DIVISIONS, type Division } from '../lib/types';
 import { feathers, sound } from '../scripts/fx';
 import { Sprite } from './Sprite';
@@ -16,8 +16,7 @@ export default function Certificates() {
   const [error, setError] = useState('');
 
   useEffect(() => {
-    const q = new URLSearchParams(location.search + '&' + location.hash.slice(1));
-    if (q.get('error')) { setError('Sign-in did not finish. Please try again.'); history.replaceState(null, '', location.pathname); }
+    setError(signInError());
   }, []);
   useEffect(() => {
     if (!user) return setEntry(undefined);
@@ -32,9 +31,9 @@ export default function Certificates() {
         <Sprite name="station-certificates" scale={2} />
         <div>
           <h2>Participant sign-in</h2>
-          <p>Use the Google account you gave when your team registered. You will see your entry status here, and your certificate after the tournament.</p>
+          <p>Use the @juniv.edu Google account you gave when your team registered. You will see your entry status here, and your certificate after the tournament.</p>
           {error && <p class="alert" role="alert">{error}</p>}
-          <button type="button" class="btn" disabled={!connected} onClick={async () => { const { error } = await signIn(); if (error) setError(error.message); }}>Sign in with Google</button>
+          <button type="button" class="btn" disabled={!connected} onClick={async () => { const { error } = await signIn(true); if (error) setError(error.message); }}>Sign in with Google</button>
           {!connected && <><p class="fine">Sign-in works once the database is connected. This is how a certificate will look:</p>
             <Paper entry={{ ref: 'FF-SAMPLE', slot: 1, player: 'Participant Name', partner: 'Partner Name', team: 'Team Name', division: 'men', status: 'pending', note: '', award: 'Participant' }} final={false} /></>}
         </div>
