@@ -22,11 +22,11 @@ export const signIn = (juniv = false) => db.auth.signInWithOAuth({
 });
 export const isJuniv = (email = '') => /^[^@\s]+@([a-z0-9-]+\.)*juniv\.edu$/i.test(email.trim());
 /** The reason Supabase gives when it refuses a sign-in, then tidies the address bar. */
-export function signInError(): string {
+export function signInError(refused = 'Please sign in with your @juniv.edu account.'): string {
   const q = new URLSearchParams(location.search + '&' + location.hash.slice(1));
   if (!q.get('error')) return '';
   history.replaceState(null, '', location.pathname + location.search.replace(/[?&](error|error_code|error_description)=[^&]*/g, '').replace(/^&/, '?'));
-  return /juniv/i.test(q.get('error_description') ?? '') ? 'Please sign in with your @juniv.edu account.' : 'Sign-in did not finish. Please try again.';
+  return /juniv/i.test(q.get('error_description') ?? '') ? refused : 'Sign-in did not finish. Please try again.';
 }
 export const signOut = () => db.auth.signOut({ scope: 'local' });
 
