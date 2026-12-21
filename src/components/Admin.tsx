@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'preact/hooks';
 import { connected, DEFAULTS } from '../lib/api';
-import { db, message, ok, signIn, signOut, useUser } from '../lib/auth';
+import { db, message, ok, signIn, signInError, signOut, useUser } from '../lib/auth';
 import { fillKnockout, groupsOf, leader, makeFixtures, roundName, sourceName, suggestGroups } from '../lib/fixtures';
 import { fromInput, toInput } from '../lib/format';
 import { markdown } from '../lib/markdown';
@@ -16,6 +16,7 @@ export default function Admin() {
   const user = useUser();
   const [admin, setAdmin] = useState<boolean>();
   const [tab, setTab] = useState<keyof typeof TABS>(() => (location.hash.slice(1) in TABS ? (location.hash.slice(1) as keyof typeof TABS) : 'entries'));
+  const [signFail] = useState(() => signInError('That Google account is not an organiser. Sign in with an admin account.'));
   const [toast, setToast] = useState<{ text: string; bad: boolean } | null>(null);
   useEffect(() => { if (user) ok(db.rpc('is_admin')).then((v) => setAdmin(!!v), () => setAdmin(false)); else setAdmin(undefined); }, [user]);
   useEffect(() => { if (toast && !toast.bad) { const t = setTimeout(() => setToast(null), 3000); return () => clearTimeout(t); } }, [toast]);
@@ -23,7 +24,7 @@ export default function Admin() {
 
   if (!connected) return <p class="card">Connect the database first. The steps are in README.md.</p>;
   if (user === undefined || (user && admin === undefined)) return <p class="loading">Checking your sign-in</p>;
-  if (!user) return <div class="card"><p>Organisers only.</p><button class="btn" type="button" onClick={() => signIn()}>Sign in with Google</button></div>;
+  if (!user) return <div class="card"><p>Organisers only.</p>{signFail && <p class="alert" role="alert">{signFail}</p>}<button class="btn" type="button" onClick={() => signIn()}>Sign in with Google</button></div>;
   if (!admin) return <div class="card"><p>{user.email} is not an admin.</p><button class="btn ghost" type="button" onClick={() => signOut()}>Use another account</button></div>;
   return (
     <>
