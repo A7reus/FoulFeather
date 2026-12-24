@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
+import { encode } from 'uqr';
 import { SITE } from '../config';
 import { connected, getSettings } from '../lib/api';
 import { db, message, ok, signIn, signInError, signOut, useUser } from '../lib/auth';
@@ -7,6 +8,8 @@ import { feathers, sound } from '../scripts/fx';
 import { Sprite } from './Sprite';
 
 interface MyEntry { ref: string; slot: number; player: string; partner: string; team: string; division: Division; status: 'pending' | 'approved' | 'rejected'; note: string; award: string }
+// Under each signature line: [first line, second line]. Signature images go above the line once they arrive.
+const SIGNERS = [['Chairman', 'Department of CSE'], ['Signature 2 (placeholder)', 'Title to be confirmed']] as const;
 const STATUS = { pending: 'Waiting for payment check', approved: 'Approved', rejected: 'Not accepted' };
 
 export default function Certificates() {
@@ -118,17 +121,26 @@ async function draw(canvas: HTMLCanvasElement, e: MyEntry, final: boolean) {
   text('presented to', 408, plain, 30);
   text(e.player, 500, bold, 74, '#b35f00');
   c.fillStyle = '#f69308'; c.fillRect(368, 528, 800, 4);
-  text(e.award === 'Participant' ? 'for taking part in' : `${e.award}s of`, 586, plain, 30);
+  text({ Champion: 'Champions of', 'Runner-up': 'Runners-up of' }[e.award] ?? 'for taking part in', 586, plain, 30);
   text(`${DIVISIONS[e.division]} with ${e.partner}`, 634, bold, 36);
   text(/^team\b/i.test(e.team) ? e.team : `Team ${e.team}`, 680, plain, 30);
   c.imageSmoothingEnabled = false;
   c.drawImage(medal, mid - medal.width, 716, medal.width * 2, medal.height * 2);
   c.imageSmoothingEnabled = true;
-  for (const [x, t] of [[430, 'Signature 1 (placeholder)'], [1106, 'Signature 2 (placeholder)']] as const) {
-    c.fillStyle = '#070301'; c.fillRect(x - 150, 800, 300, 3);
-    c.font = '400 24px "Hind Siliguri"'; c.fillText(t, x, 834);
-  }
-  text(`${SITE.department}, ${SITE.university}. ${e.ref}-${e.slot}`, 886, plain, 22);
+  SIGNERS.forEach(([first, second], i) => {
+    const x = i ? 1106 : 430;
+    c.fillStyle = '#070301'; c.fillRect(x - 150, 790, 300, 3);
+    c.font = '600 24px "Hind Siliguri"'; c.fillText(first, x, 824);
+    c.font = '400 20px "Hind Siliguri"'; c.fillText(second, x, 852);
+  });
+  // QR code to the public check, drawn square by square so it stays sharp
+  const code = `${e.ref}-${e.slot}`, qr = encode(`${location.origin}/verify/${code}`, { ecc: 'M', border: 0 });
+  const cell = Math.floor(116 / qr.size), size = cell * qr.size, qx = 1352 - size / 2, qy = 590;
+  c.fillStyle = '#fffdf7'; c.fillRect(qx - 8, qy - 8, size + 16, size + 16);
+  c.fillStyle = '#070301';
+  qr.data.forEach((row, y) => row.forEach((on, x) => { if (on) c.fillRect(qx + x * cell, qy + y * cell, cell, cell); }));
+  c.font = '400 18px "Hind Siliguri"'; c.textAlign = 'center'; c.fillText('Scan to verify', 1352, qy + size + 30);
+  text(`${SITE.department}, ${SITE.university}. Certificate ${code}`, 892, plain, 20);
   if (!final) {
     c.save(); c.translate(mid, 530); c.rotate(-0.4); c.globalAlpha = 0.16; c.fillStyle = '#b35f00'; c.font = '400 330px "Jersey 15"'; c.fillText('SAMPLE', 0, 110); c.restore();
   }

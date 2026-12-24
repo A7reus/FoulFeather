@@ -1,0 +1,38 @@
+---
+import Banner from '../../components/Banner.astro';
+import Sprite from '../../components/Sprite.astro';
+import { SITE } from '../../config';
+import Base from '../../layouts/Base.astro';
+import { CERT_CODE, getSettings, verifyCertificate } from '../../lib/api';
+import { attempt, cache } from '../../lib/cache';
+import { DIVISIONS, type Settings } from '../../lib/types';
+export const prerender = false;
+const code = decodeURIComponent(Astro.params.code ?? '').trim().toUpperCase();
+const [[found, settings], down] = await attempt(Promise.all([verifyCertificate(code), getSettings() as Promise<Settings | null>]), [null, null]);
+if (!down) cache(Astro);
+if (!found && !down) Astro.response.status = 404;
+const awarded = found && (found.award === 'Champion' ? 'Champions' : found.award === 'Runner-up' ? 'Runners-up' : 'Participants');
+---
+<Base title="Verify a certificate" description="Check that a FoulFeather certificate is genuine." noindex>
+  <Banner title="Verify" text="Check that a certificate is genuine." art="medal-women" />
+  <div class="wrap">
+    {found ? (
+      <div class="card verified">
+        <p class="meta"><b class="tag approved">Genuine certificate</b><span class="mono">{found.code}</span></p>
+        <h2>{found.player}</h2>
+        <p><strong>{awarded}</strong> of {DIVISIONS[found.division]} at {SITE.name} {SITE.year}, with {found.partner}, {/^team\b/i.test(found.team) ? found.team : `team ${found.team}`}.</p>
+        <p class="fine">Issued by {SITE.organiser}, {SITE.department}, {SITE.university}. If the certificate shows anything different, it has been altered.</p>
+      </div>
+    ) : (
+      <div class="empty">
+        <Sprite name="umpire" frame={1} scale={2} />
+        <h2>{down ? 'Could not check right now' : settings && !settings.certificates_open ? 'Certificates are not issued yet' : 'No certificate found'}</h2>
+        <p>{down ? 'Please try again in a minute.'
+          : settings && !settings.certificates_open ? `Certificates for ${SITE.name} ${SITE.year} are issued after the tournament. No certificate is genuine before then.`
+          : CERT_CODE.test(code) ? `No certificate has the code ${code}. If someone showed you a certificate with this code, it is not genuine.`
+          : `"${code.slice(0, 30)}" is not a certificate code. Codes look like FF-M-3A7C21-1.`}</p>
+        <p class="actions"><a class="btn ghost" href="/verify">Check another code</a></p>
+      </div>
+    )}
+  </div>
+</Base>
