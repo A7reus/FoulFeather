@@ -114,6 +114,20 @@ await bad(boss.from('teams').delete().eq('id', f.team_a), /foreign key/);
 // news: drafts stay private
 await good(boss.from('posts').insert([{ slug: 'draft', title: 'Draft', published: false }, { slug: 'live', title: 'Live', published: true }]));
 assert.deepEqual((await good(anon.from('posts').select('slug'))).map((p) => p.slug), ['live']);
+// certificate check: nothing until certificates open, then only approved teams
+const champ = (await good(boss.from('teams').select('*').eq('id', (await ko())[2].winner)))[0];
+const out = (await good(boss.from('teams').select('ref').eq('status', 'rejected')))[0];
+const check = (code) => good(anon.rpc('verify_certificate', { p_code: code }));
+assert.deepEqual(await check(`${champ.ref}-1`), [], 'closed certificates confirm nothing');
+await good(boss.from('settings').update({ certificates_open: true }).eq('id', 1));
+const [v] = await check(` ${champ.ref.toLowerCase()}-2 `);
+assert.equal(v.award, 'Champion'); assert.equal(v.code, `${champ.ref}-2`); assert.equal(v.team, champ.name);
+assert.deepEqual(Object.keys(v).sort(), ['award', 'code', 'division', 'partner', 'player', 'team'], 'no contact details');
+assert.deepEqual(await check(`${out.ref}-1`), [], 'rejected teams have no certificate');
+assert.deepEqual(await check(`${champ.ref}-3`), []);
+assert.deepEqual(await check("' or 1=1 --"), []);
+await good(boss.from('settings').update({ certificates_open: false }).eq('id', 1));
+
 // gallery: anyone can look, only admins can add or remove
 const jpg = new Blob([Uint8Array.from([0xff, 0xd8, 0xff, 0xd9])], { type: 'image/jpeg' });
 await bad(p1.storage.from('gallery').upload('x.jpg', jpg, { contentType: 'image/jpeg' }));

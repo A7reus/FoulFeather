@@ -362,7 +362,8 @@ function SettingsForm({ say }: { say: Say }) {
       {text('bkash', 'bKash number', 'Leave empty to hide bKash')}
       {text('nagad', 'Nagad number', 'Leave empty to hide Nagad')}
       {text('contact', 'Contact for questions', 'Shown publicly while registration is closed')}
-      <label class="check"><input type="checkbox" checked={s.certificates_open} onChange={(e) => set({ certificates_open: e.currentTarget.checked })} />Certificates can be downloaded</label>
+      <label class="check"><input type="checkbox" checked={s.certificates_open} onChange={(e) => set({ certificates_open: e.currentTarget.checked })} />Certificates can be downloaded and verified</label>
+      <p class="fine">Leave this off until the final is played. Until then players only see a watermarked sample, and the verify page confirms no certificate.</p>
       <p class="actions"><button class="btn" disabled={busy}>Save settings</button></p>
     </form>
   );

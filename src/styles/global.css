@@ -177,3 +177,4 @@ dialog { color: inherit; width: min(100vw - 32px, 440px); margin: auto !importan
 .viewer-bar { display: flex; justify-content: center; align-items: center; gap: 12px; margin: 0; } .viewer-bar [data-go] { font-size: 1.6rem; min-width: 56px; } .viewer-count { min-width: 5ch; text-align: center; font-family: var(--head); }
 .photo-admin { list-style: none; padding: 0; margin: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 16px; }
 .photo-admin li { display: grid; gap: 8px; align-content: start; } .photo-admin img { width: 100%; aspect-ratio: 1; object-fit: cover; display: block; box-shadow: 0 0 0 4px var(--line); }
+.verified { border-left: 8px solid var(--orange); } .verified h2 { color: var(--orange); margin-top: 8px; }

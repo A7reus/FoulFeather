@@ -1,0 +1,20 @@
+---
+import Banner from '../../components/Banner.astro';
+import Base from '../../layouts/Base.astro';
+export const prerender = false;
+// The form sends ?code=..., which becomes the tidy /verify/CODE address that QR codes use.
+const code = Astro.url.searchParams.get('code')?.trim().toUpperCase().replace(/\s+/g, '');
+if (code) return Astro.redirect(`/verify/${encodeURIComponent(code)}`);
+---
+<Base title="Verify a certificate" description="Check that a FoulFeather certificate is genuine.">
+  <Banner title="Verify" text="Check that a certificate is genuine." art="medal-women" />
+  <div class="wrap">
+    <form class="card fields" method="get" action="/verify">
+      <label class="field"><span>Certificate code</span>
+        <input name="code" required maxlength="20" autocapitalize="characters" autocomplete="off" spellcheck="false" placeholder="FF-M-3A7C21-1" />
+        <small>Printed at the bottom of the certificate. Scanning its QR code opens this check directly.</small>
+      </label>
+      <p class="actions"><button class="btn">Check</button></p>
+    </form>
+  </div>
+</Base>

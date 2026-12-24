@@ -57,6 +57,15 @@ export async function getPhotos(): Promise<Photo[]> {
 /** Public address of a gallery file. Thumbnails live under thumbs/. */
 export const photoUrl = (path: string, thumb = false) => `${SUPABASE_URL}/storage/v1/object/public/gallery/${thumb ? 'thumbs/' : ''}${path}`;
 
+export interface Verified { code: string; player: string; partner: string; team: string; division: Division; award: string }
+/** A certificate code is the entry code plus the player's slot, like FF-M-3A7C21-1. */
+export const CERT_CODE = /^FF-[MW]-[A-Z0-9]{6}-[12]$/;
+
+export async function verifyCertificate(code: string): Promise<Verified | null> {
+  if (!connected || !CERT_CODE.test(code)) return null;
+  return (await rest<Verified[]>('rpc/verify_certificate', { method: 'POST', body: JSON.stringify({ p_code: code }) }))[0] ?? null;
+}
+
 export interface Entry {
   division: Division; name: string; pay_method: string; trx_id: string; pay_from: string;
   players: { name: string; batch: string; student_id: string; phone: string; email: string }[];

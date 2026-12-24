@@ -8,6 +8,7 @@ Website for the 2027 intra-department badminton tournament of the Department of 
 - `/news` announcements
 - `/gallery` tournament photos, open to everyone
 - `/certificates` participant sign-in, entry status and certificate
+- `/verify` anyone can check a certificate code; each certificate's QR code opens it
 - `/admin` entries, draw, scores, news, gallery and settings
 
 Built with Astro and Preact, hosted on Netlify, with Supabase for data and Google sign-in.
@@ -54,7 +55,7 @@ Under Settings, add the bKash or Nagad number, dates, venue and event link, then
 1. **Entries:** match each transaction ID with the payment, then approve.
 2. **Draw and scores:** choose the number of groups and draw. Enter scores as matches finish. Winners move along the knockout by themselves.
 3. When all group matches are done, press **Send qualifiers to the knockout**.
-4. **Settings:** allow certificate downloads after the final.
+4. **Settings:** after the final, tick **Certificates can be downloaded and verified**. Until then players see a watermarked sample and `/verify` confirms nothing.
 5. **Gallery:** upload photos after the tournament. They are resized in the browser, so camera photos are fine. iPhone HEIC files must be exported as JPG first, except in Safari.
 
 Group ranking: wins, then head-to-head if exactly two teams are level, then game difference, then point difference.
@@ -65,7 +66,7 @@ Group ranking: wins, then head-to-head if exactly two teams are level, then game
 |---|---|
 | Tournament name, year, organiser | `src/config.ts`, then run `python3 scripts/build-assets.py` for the link preview |
 | Footer links | `links` in `src/config.ts` |
-| Certificate wording, signatures, layout | `draw()` in `src/components/Certificates.tsx` |
+| Certificate wording, signatures, layout | `SIGNERS` and `draw()` in `src/components/Certificates.tsx` |
 | Ranking rules and draw | `src/lib/fixtures.ts` |
 | Colours | top of `src/styles/global.css` |
 | Artwork | replace a file in `assets-raw/`, then run `python3 scripts/build-assets.py`. Prompts are in `docs/ASSETS.md`. |
