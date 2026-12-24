@@ -37,6 +37,7 @@ export default function Register({ settings: s, down }: { settings: Settings; do
   const [fail, setFail] = useState('');
   const [busy, setBusy] = useState(false);
   const [ref, setRef] = useState('');
+  const [agree, setAgree] = useState(false);
   const box = useRef<HTMLFormElement>(null);
   const user = useUser();
   const [admin, setAdmin] = useState<boolean>();
@@ -132,6 +133,7 @@ export default function Register({ settings: s, down }: { settings: Settings; do
     if (team.name.trim().length < 2) e.team = 'Enter a team name.';
     if (!/^[a-z0-9]{6,20}$/i.test(team.trx_id.trim())) e.trx_id = 'Enter the transaction ID from the payment message.';
     if (!/^01[3-9]\d{8}$/.test(phone(team.pay_from))) e.pay_from = 'Enter the 11-digit number you paid from.';
+    if (!agree) e.agree = 'Tick the declaration to submit your entry.';
     if (Object.keys(e).length) return fault(e);
     if (!connected) return fault({}, 'This is a preview, so nothing was sent. Connect the database to accept entries.');
     // player 1 may have been edited after player 2 was checked
@@ -212,6 +214,14 @@ export default function Register({ settings: s, down }: { settings: Settings; do
             {field('trx_id', 'Transaction ID', team.trx_id, (v) => setTeam({ ...team, trx_id: v }), { maxLength: 20, autocapitalize: 'characters', autocomplete: 'off' })}
             {field('pay_from', 'Number you paid from', team.pay_from, (v) => setTeam({ ...team, pay_from: v }), { type: 'tel', inputMode: 'tel', maxLength: 20 })}
             <p class="fine">Organisers use these details only to run the tournament. The bracket shows team and player names, nothing else.</p>
+            <div class="declare">
+              <label class="check">
+                <input type="checkbox" name="agree" checked={agree} onChange={(e) => { setAgree(e.currentTarget.checked); if (errors.agree) setErrors({ ...errors, agree: '' }); }}
+                  aria-invalid={errors.agree ? 'true' : undefined} aria-describedby={errors.agree ? 'agree-note' : undefined} />
+                <span>I declare that the information in this entry is true and correct, that both players are current students of the Department of CSE, Jahangirnagar University, and that my partner agrees to this entry. We will abide by the tournament rules and accept the organisers' decisions as final.</span>
+              </label>
+              {errors.agree && <small id="agree-note">{errors.agree}</small>}
+            </div>
           </div>
         )}
 
