@@ -14,10 +14,10 @@ const { title, description = `${SITE.tagline} ${SITE.year}, organised by ${SITE.
 const full = title ? `${title} | ${SITE.name} ${SITE.year}` : `${SITE.name} ${SITE.year} | ${SITE.tagline}`;
 const path = Astro.url.pathname.replace(/\/$/, '') || '/';
 const tabs = [
-  ['/', 'Court'], ['/register', 'Register'], ['/bracket', 'Bracket'], ['/news', 'News'], ['/certificates', 'Certificates'],
+  ['/', 'Court'], ['/register', 'Register'], ['/bracket', 'Bracket'], ['/news', 'News'], ['/gallery', 'Gallery'], ['/certificates', 'Certificates'],
 ] as const;
 const on = (href: string) => (href === '/' ? path === '/' : path.startsWith(href));
-const icon = { '/': 'M2 3h12v10H2zM8 3v10M2 8h12', '/register': 'M3 2h10v12H3zM6 5h4M6 8h4M6 11h2', '/bracket': 'M2 3h4v4H2M2 9h4v4H2M6 5h4v6H6M10 8h4', '/news': 'M2 4h9v9H2zM11 7h3v6h-3M4 7h5M4 10h5', '/certificates': 'M2 2h12v8H2zM5 5h6M6 10v4l2-2 2 2v-4' };
+const icon = { '/': 'M2 3h12v10H2zM8 3v10M2 8h12', '/register': 'M3 2h10v12H3zM6 5h4M6 8h4M6 11h2', '/bracket': 'M2 3h4v4H2M2 9h4v4H2M6 5h4v6H6M10 8h4', '/news': 'M2 4h9v9H2zM11 7h3v6h-3M4 7h5M4 10h5', '/gallery': 'M2 3h12v10H2zM2 11l4-4 3 3 2-2 3 3M10 6h1', '/certificates': 'M2 2h12v8H2zM5 5h6M6 10v4l2-2 2 2v-4' };
 ---
 <!doctype html>
 <html lang="en">

@@ -1,15 +1,15 @@
 import { useEffect, useState } from 'preact/hooks';
-import { connected, DEFAULTS } from '../lib/api';
+import { connected, DEFAULTS, photoUrl } from '../lib/api';
 import { db, message, ok, signIn, signInError, signOut, useUser } from '../lib/auth';
 import { fillKnockout, groupsOf, leader, makeFixtures, roundName, sourceName, suggestGroups } from '../lib/fixtures';
 import { fromInput, toInput } from '../lib/format';
 import { markdown } from '../lib/markdown';
-import { DIVISIONS, type Category, type Division, type Match, type Post, type Settings } from '../lib/types';
+import { DIVISIONS, type Category, type Division, type Match, type Photo, type Post, type Settings } from '../lib/types';
 
 interface Player { slot: number; name: string; batch: string; student_id: string; phone: string; email: string }
 interface Entry { id: string; ref: string; created_at: string; division: Division; name: string; pay_method: string; trx_id: string; pay_from: string; status: 'pending' | 'approved' | 'rejected'; note: string; players: Player[] }
 type Say = (text: string, bad?: boolean) => void;
-const TABS = { entries: 'Entries', matches: 'Draw and scores', news: 'News', settings: 'Settings' };
+const TABS = { entries: 'Entries', matches: 'Draw and scores', news: 'News', gallery: 'Gallery', settings: 'Settings' };
 const divisions = Object.keys(DIVISIONS) as Division[];
 
 export default function Admin() {
@@ -35,6 +35,7 @@ export default function Admin() {
       {tab === 'entries' && <Entries say={say} />}
       {tab === 'matches' && <Matches say={say} />}
       {tab === 'news' && <News say={say} />}
+      {tab === 'gallery' && <Gallery say={say} />}
       {tab === 'settings' && <SettingsForm say={say} />}
     </>
   );
@@ -253,6 +254,83 @@ function News({ say }: { say: Say }) {
             <button class="btn small ghost" type="button" onClick={async () => { if (confirm(`Delete "${p.title}"?`)) { try { await ok(db.from('posts').delete().eq('id', p.id).select()); say('Post deleted.'); } catch (e) { say(message(e), true); } await load(); } }}>Delete</button></p>
         </article>
       ))}
+    </section>
+  );
+}
+
+/** Shrinks a picture in the browser so uploads are quick and storage stays small. */
+async function shrink(file: File, max: number, quality: number) {
+  const bmp = await createImageBitmap(file);
+  const k = Math.min(1, max / Math.max(bmp.width, bmp.height));
+  const c = document.createElement('canvas');
+  c.width = Math.round(bmp.width * k); c.height = Math.round(bmp.height * k);
+  c.getContext('2d')!.drawImage(bmp, 0, 0, c.width, c.height); bmp.close();
+  const blob = await new Promise<Blob | null>((done) => c.toBlob(done, 'image/jpeg', quality));
+  if (!blob) throw new Error('Could not compress the picture.');
+  return { blob, width: c.width, height: c.height };
+}
+
+function Gallery({ say }: { say: Say }) {
+  const [photos, setPhotos] = useState<Photo[]>();
+  const [busy, setBusy] = useState('');
+  const bucket = db.storage.from('gallery');
+  const load = () => ok(db.from('photos').select('*').order('created_at', { ascending: false })).then((d) => setPhotos(d as Photo[]), (e) => say(message(e), true));
+  useEffect(() => { void load(); }, []);
+  if (!photos) return <p class="loading">Loading photos</p>;
+
+  const upload = async (files: File[]) => {
+    const failed: string[] = [];
+    for (const [i, f] of files.entries()) {
+      setBusy(`Uploading ${i + 1} of ${files.length}`);
+      const path = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}.jpg`;
+      try {
+        const big = await shrink(f, 2048, 0.85), small = await shrink(f, 640, 0.8);
+        const put = (name: string, blob: Blob) => ok(bucket.upload(name, blob, { contentType: 'image/jpeg', cacheControl: '31536000' }));
+        await put(path, big.blob); await put(`thumbs/${path}`, small.blob);
+        await ok(db.from('photos').insert({ path, width: big.width, height: big.height }).select());
+      } catch (e) {
+        await bucket.remove([path, `thumbs/${path}`]).catch(() => null);
+        failed.push(`${f.name}: ${/decode|source image|InvalidState/i.test(message(e)) ? 'this file type is not supported here, use JPG or PNG' : message(e)}`);
+      }
+    }
+    setBusy(''); await load();
+    if (failed.length) say(`Not uploaded: ${failed.join('; ')}`, true);
+    else say(`${files.length} photo${files.length > 1 ? 's' : ''} added. The gallery updates within a minute.`);
+  };
+  const remove = async (p: Photo) => {
+    if (!confirm('Delete this photo?')) return;
+    try {
+      await ok(db.from('photos').delete().eq('id', p.id).select());
+      await ok(bucket.remove([p.path, `thumbs/${p.path}`]));
+      say('Photo deleted.');
+    } catch (e) { say(message(e), true); }
+    await load();
+  };
+  const caption = async (p: Photo, text: string) => {
+    if (text === p.caption) return;
+    try { await ok(db.from('photos').update({ caption: text }).eq('id', p.id).select()); say('Caption saved.'); await load(); } catch (e) { say(message(e), true); }
+  };
+
+  return (
+    <section class="fields">
+      <div class="card fields">
+        <label class="field"><span>Add photos</span>
+          <input type="file" accept="image/jpeg,image/png,image/webp" multiple disabled={!!busy}
+            onChange={(e) => { const files = [...(e.currentTarget.files ?? [])]; e.currentTarget.value = ''; if (files.length) void upload(files); }} />
+          <small>{busy || 'Choose one or many. They are resized before upload, so large camera photos are fine.'}</small>
+        </label>
+        <p class="actions"><a class="btn small ghost" href="/gallery">View gallery</a></p>
+      </div>
+      {!photos.length && <p class="card">No photos yet.</p>}
+      {!!photos.length && <ul class="photo-admin">
+        {photos.map((p) => (
+          <li key={p.id}>
+            <img src={photoUrl(p.path, true)} alt={p.caption || 'Photo'} width={p.width} height={p.height} loading="lazy" />
+            <label class="field"><span>Caption</span><input maxLength={200} value={p.caption} placeholder="Optional" onChange={(e) => caption(p, e.currentTarget.value.trim())} /></label>
+            <button type="button" class="btn small ghost" onClick={() => remove(p)}>Delete</button>
+          </li>
+        ))}
+      </ul>}
     </section>
   );
 }
