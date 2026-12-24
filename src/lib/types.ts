@@ -22,3 +22,4 @@ export interface Post {
   id: string; slug: string; title: string; excerpt: string; body: string;
   category: Category; pinned: boolean; published: boolean; published_at: string;
 }
+export interface Photo { id: string; path: string; caption: string; width: number; height: number; created_at: string }

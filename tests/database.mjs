@@ -27,7 +27,7 @@ const join = (c, p) => c.rpc('register_team', { p });
 const people = {};
 const signer = async (n) => (people[n] ??= await person(`p${n}.1@juniv.edu`)); // player 1 of team n
 
-execSync(`docker exec -i supabase_db_${process.cwd().split('/').pop()} psql -U postgres -v ON_ERROR_STOP=1`, { input: "insert into public.admins values ('boss@example.com'); truncate public.teams, public.matches, public.posts cascade;" });
+execSync(`docker exec -i supabase_db_${process.cwd().split('/').pop()} psql -U postgres -v ON_ERROR_STOP=1`, { input: "insert into public.admins values ('boss@example.com'); truncate public.teams, public.matches, public.posts, public.photos cascade;" });
 
 // sign-up: only @juniv.edu accounts, plus admins on any address
 await bad(client(env.PUBLISHABLE_KEY).auth.signUp({ email: 'outsider@gmail.com', password: 'local-test-only' }), /juniv/); // admin-made accounts skip the hook
@@ -114,4 +114,22 @@ await bad(boss.from('teams').delete().eq('id', f.team_a), /foreign key/);
 // news: drafts stay private
 await good(boss.from('posts').insert([{ slug: 'draft', title: 'Draft', published: false }, { slug: 'live', title: 'Live', published: true }]));
 assert.deepEqual((await good(anon.from('posts').select('slug'))).map((p) => p.slug), ['live']);
+// gallery: anyone can look, only admins can add or remove
+const jpg = new Blob([Uint8Array.from([0xff, 0xd8, 0xff, 0xd9])], { type: 'image/jpeg' });
+await bad(p1.storage.from('gallery').upload('x.jpg', jpg, { contentType: 'image/jpeg' }));
+await bad(anon.storage.from('gallery').upload('x.jpg', jpg, { contentType: 'image/jpeg' }));
+await bad(p1.from('photos').insert({ path: 'x.jpg', width: 1, height: 1 }).select());
+await good(boss.storage.from('gallery').upload('a.jpg', jpg, { contentType: 'image/jpeg', upsert: true }));
+await bad(boss.storage.from('gallery').upload('b.png', new Blob(['x'], { type: 'text/html' }), { contentType: 'text/html' }));
+await bad(boss.from('photos').insert({ path: '../evil.jpg', width: 1, height: 1 }).select());
+const [shot] = await good(boss.from('photos').insert({ path: 'a.jpg', width: 4, height: 3 }).select());
+assert.equal((await fetch(`${env.API_URL}/storage/v1/object/public/gallery/a.jpg`)).status, 200, 'photos are public');
+assert.equal((await good(anon.from('photos').select('path')))[0].path, 'a.jpg');
+await none(p1.from('photos').update({ caption: 'hack' }).eq('id', shot.id).select());
+await none(p1.from('photos').delete().eq('id', shot.id).select());
+assert.equal((await good(p1.storage.from('gallery').remove(['a.jpg']))).length, 0, 'students cannot delete files');
+await good(boss.from('photos').update({ caption: 'Final' }).eq('id', shot.id).select());
+assert.equal((await good(boss.storage.from('gallery').remove(['a.jpg']))).length, 1);
+await good(boss.from('photos').delete().eq('id', shot.id).select());
+
 console.log('database checks passed');

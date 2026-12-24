@@ -1,6 +1,6 @@
 // Public reads and registration, over plain fetch so pages stay light.
 import { sampleMatches, samplePosts, sampleTeams } from './sample.ts';
-import type { Division, Match, Post, Settings, Team } from './types.ts';
+import type { Division, Match, Photo, Post, Settings, Team } from './types.ts';
 
 export const SUPABASE_URL: string = (import.meta.env.PUBLIC_SUPABASE_URL ?? '').replace(/\/$/, '');
 export const SUPABASE_KEY: string = import.meta.env.PUBLIC_SUPABASE_KEY ?? '';
@@ -48,6 +48,14 @@ export async function getPost(slug: string): Promise<Post | null> {
   if (!connected) return samplePosts.find((p) => p.slug === slug) ?? null;
   return (await rest<Post[]>(`posts?select=*&${visible()}&slug=eq.${encodeURIComponent(slug)}`))[0] ?? null;
 }
+
+export async function getPhotos(): Promise<Photo[]> {
+  if (!connected) return [];
+  return rest('photos?select=*&order=created_at.desc');
+}
+
+/** Public address of a gallery file. Thumbnails live under thumbs/. */
+export const photoUrl = (path: string, thumb = false) => `${SUPABASE_URL}/storage/v1/object/public/gallery/${thumb ? 'thumbs/' : ''}${path}`;
 
 export interface Entry {
   division: Division; name: string; pay_method: string; trx_id: string; pay_from: string;

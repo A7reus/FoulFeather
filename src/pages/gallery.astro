@@ -1,0 +1,66 @@
+---
+import Banner from '../components/Banner.astro';
+import Sprite from '../components/Sprite.astro';
+import Base from '../layouts/Base.astro';
+import { getPhotos, photoUrl } from '../lib/api';
+import { attempt, cache } from '../lib/cache';
+export const prerender = false;
+const [photos, down] = await attempt(getPhotos(), []);
+if (!down) cache(Astro);
+---
+<Base title="Gallery" description="Photos from the tournament.">
+  <Banner title="Gallery" text="Photos from the courts." art="player-f-poses" frame={2} />
+  <div class="wrap wide">
+    {photos.length ? (
+      <ul class="gallery">
+        {photos.map((p, i) => (
+          <li>
+            <a href={photoUrl(p.path)} data-i={i} data-caption={p.caption} data-w={p.width} data-h={p.height}>
+              <img src={photoUrl(p.path, true)} alt={p.caption || `Photo ${i + 1}`} width={p.width} height={p.height} loading={i < 6 ? 'eager' : 'lazy'} decoding="async" />
+            </a>
+          </li>
+        ))}
+      </ul>
+    ) : (
+      <div class="empty"><Sprite name="mascot" frame={2} scale={2} /><p>{down ? 'The gallery could not be loaded. Please try again in a minute.' : 'No photos yet. They will be posted here after the tournament.'}</p></div>
+    )}
+  </div>
+  <dialog class="viewer" aria-label="Photo">
+    <figure><img alt="" /><figcaption></figcaption></figure>
+    <p class="viewer-bar">
+      <button type="button" class="btn small ghost" data-go="-1" aria-label="Previous photo">‹</button>
+      <span class="viewer-count" aria-live="polite"></span>
+      <button type="button" class="btn small ghost" data-go="1" aria-label="Next photo">›</button>
+      <button type="button" class="btn small" data-close>Close</button>
+    </p>
+  </dialog>
+</Base>
+
+<script>
+  // Opens photos in a full-screen viewer. Without JavaScript the links open the picture itself.
+  const links = [...document.querySelectorAll<HTMLAnchorElement>('.gallery a')];
+  const box = document.querySelector<HTMLDialogElement>('.viewer');
+  if (box && links.length && 'showModal' in box) {
+    const img = box.querySelector('img')!, cap = box.querySelector('figcaption')!, count = box.querySelector('.viewer-count')!;
+    let at = 0, startX = 0;
+    const show = (i: number) => {
+      at = (i + links.length) % links.length;
+      const a = links[at];
+      img.src = a.href; img.width = +a.dataset.w!; img.height = +a.dataset.h!;
+      img.alt = a.dataset.caption || `Photo ${at + 1}`;
+      cap.textContent = a.dataset.caption || ''; count.textContent = `${at + 1} / ${links.length}`;
+      for (const d of [-1, 1]) new Image().src = links[(at + d + links.length) % links.length].href; // preload neighbours
+    };
+    links.forEach((a, i) => a.addEventListener('click', (e) => { e.preventDefault(); show(i); box.showModal(); }));
+    box.addEventListener('click', (e) => {
+      const t = e.target as HTMLElement;
+      if (t.closest('[data-close]') || t === box) box.close();
+      const go = t.closest<HTMLElement>('[data-go]')?.dataset.go;
+      if (go) show(at + +go);
+    });
+    box.addEventListener('keydown', (e) => { if (e.key === 'ArrowLeft') show(at - 1); if (e.key === 'ArrowRight') show(at + 1); });
+    box.addEventListener('touchstart', (e) => { startX = e.touches[0].clientX; }, { passive: true });
+    box.addEventListener('touchend', (e) => { const dx = e.changedTouches[0].clientX - startX; if (Math.abs(dx) > 50) show(at + (dx < 0 ? 1 : -1)); });
+    box.addEventListener('close', () => { img.removeAttribute('src'); links[at].focus(); });
+  }
+</script>

@@ -6,8 +6,9 @@ Website for the 2027 intra-department badminton tournament of the Department of 
 - `/register` team registration for men's and women's doubles
 - `/bracket` groups, knockout flowchart and live scores
 - `/news` announcements
+- `/gallery` tournament photos, open to everyone
 - `/certificates` participant sign-in, entry status and certificate
-- `/admin` entries, draw, scores, news and settings
+- `/admin` entries, draw, scores, news, gallery and settings
 
 Built with Astro and Preact, hosted on Netlify, with Supabase for data and Google sign-in.
 
@@ -54,6 +55,7 @@ Under Settings, add the bKash or Nagad number, dates, venue and event link, then
 2. **Draw and scores:** choose the number of groups and draw. Enter scores as matches finish. Winners move along the knockout by themselves.
 3. When all group matches are done, press **Send qualifiers to the knockout**.
 4. **Settings:** allow certificate downloads after the final.
+5. **Gallery:** upload photos after the tournament. They are resized in the browser, so camera photos are fine. iPhone HEIC files must be exported as JPG first, except in Safari.
 
 Group ranking: wins, then head-to-head if exactly two teams are level, then game difference, then point difference.
 
