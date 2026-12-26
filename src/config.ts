@@ -15,4 +15,5 @@ export const SITE = {
     ['aterrador32@gmail.com', 'mailto:aterrador32@gmail.com'],
     ['Jahangirnagar University', 'https://www.juniv.edu'],
   ],
+  repo: 'https://github.com/A7reus/FoulFeather', // footer: source code link
 };
