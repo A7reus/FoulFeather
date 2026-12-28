@@ -6,6 +6,9 @@ import { DIVISIONS, type Division, type Match, type Team } from '../lib/types';
 import { calm, sound } from '../scripts/fx';
 import { Sprite } from './Sprite';
 
+/** Below this width the flowchart becomes one stage at a time. Matches the media query in global.css. */
+const phone = () => matchMedia('(max-width: 719px)').matches;
+
 interface Line { d: string; done: boolean; live: boolean; hot: boolean; faint: boolean }
 
 export default function Bracket() {
@@ -17,6 +20,7 @@ export default function Bracket() {
   const [lines, setLines] = useState<Line[]>([]);
   const [col, setCol] = useState(0);
   const flow = useRef<HTMLDivElement>(null), scroller = useRef<HTMLDivElement>(null), dialog = useRef<HTMLDialogElement>(null);
+  const tabs = useRef<HTMLOListElement>(null), touch = useRef<[number, number] | null>(null);
   const jumped = useRef<Division | null>(null);
 
   useEffect(() => {
@@ -88,6 +92,12 @@ export default function Bracket() {
   }, [data, division, follow]);
 
   const jump = (i: number, smooth = true) => {
+    if (phone()) {
+      setCol(Math.min(i, total)); // the champion is shown under the final
+      const top = scroller.current!.getBoundingClientRect().top - tabs.current!.getBoundingClientRect().bottom;
+      if (smooth && top < 0) scrollBy({ top, behavior: 'auto' });
+      return;
+    }
     const el = scroller.current?.querySelectorAll<HTMLElement>('.flow-col')[i];
     if (!el) return;
     const behavior = smooth && !calm() ? 'smooth' as const : 'auto' as const;
@@ -98,6 +108,12 @@ export default function Bracket() {
       if (r && (r.top < 130 || r.bottom > innerHeight - 90)) scrollBy({ top: r.top - 170, behavior });
     }
   };
+  // keep the chosen stage's tab in view when the tabs are wider than the screen
+  useEffect(() => {
+    const list = tabs.current, tab = list?.children[col] as HTMLElement | undefined;
+    if (list && tab) list.scrollLeft = tab.offsetLeft - (list.clientWidth - tab.offsetWidth) / 2;
+  }, [col, data]);
+
   // open on the stage being played
   useEffect(() => {
     if (!ready || !matches.length || jumped.current === division) return;
@@ -130,11 +146,21 @@ export default function Bracket() {
 
       {ready && !!matches.length && (
         <>
-          <ol class="stages">
-            {stages.map((t, i) => <li class={`${i < current || champion ? 'won' : i === current ? 'now' : ''} ${i === col ? 'seen' : ''}`}><button type="button" onClick={() => { sound.tap(); jump(i); }}>{t}</button></li>)}
+          <ol class="stages" ref={tabs}>
+            {stages.map((t, i) => <li class={`${i < current || champion ? 'won' : i === current ? 'now' : ''} ${i === col ? 'seen' : ''}`}><button type="button" aria-current={i === col ? 'step' : undefined} onClick={() => { sound.tap(); jump(i); }}>{t}</button></li>)}
           </ol>
           {follow && <p class="following">Following <b>{team.get(follow)?.name}</b> <button type="button" class="btn small ghost" onClick={() => setFollow(null)}>Stop</button></p>}
-          <div class="flow-scroll" ref={scroller} tabIndex={0} role="region" aria-label="Tournament flowchart, scrolls sideways" onScroll={(e) => {
+          <div class="flow-scroll" ref={scroller} tabIndex={0} role="region" aria-label="Tournament flowchart" onTouchStart={(e) => {
+            const t = e.touches[0];
+            // the screen edges belong to the browser's back gesture
+            touch.current = e.touches.length === 1 && t.clientX > 24 && t.clientX < innerWidth - 24 ? [t.clientX, t.clientY] : null;
+          }} onTouchEnd={(e) => {
+            if (!touch.current || !phone()) return;
+            const dx = e.changedTouches[0].clientX - touch.current[0], dy = e.changedTouches[0].clientY - touch.current[1];
+            const to = col + (dx < 0 ? 1 : -1);
+            if (Math.abs(dx) > 60 && Math.abs(dx) > 2 * Math.abs(dy) && to >= 0 && to <= total) jump(to);
+          }} onScroll={(e) => {
+            if (phone()) return;
             const s = e.currentTarget, cols = [...s.querySelectorAll<HTMLElement>('.flow-col')];
             const end = s.scrollLeft + s.clientWidth >= s.scrollWidth - 4;
             const i = end && s.scrollLeft > 4 ? cols.length - 1 : cols.findIndex((c) => c.offsetLeft + c.offsetWidth / 2 > s.scrollLeft);
@@ -148,7 +174,7 @@ export default function Bracket() {
                 ))}
               </svg>
 
-              <section class="flow-col" aria-label="Groups">
+              <section class={`flow-col ${col === 0 ? 'seen' : ''}`} aria-label="Groups">
                 {groups.map(([label, ms]) => {
                   const rows = standings(ms), over = ms.every((m) => m.status === 'done');
                   const through = new Set(ko.flatMap((m) => [m.a_src, m.b_src]).filter((s) => s?.[0] === label).map((s) => +s!.slice(1)));
@@ -173,15 +199,29 @@ export default function Bracket() {
               </section>
 
               {rounds.map((r, i) => (
-                <section class="flow-col" aria-label={roundName(i + 1, total)}>
-                  {/* keep byes as gaps so later rounds stay aligned */}
-                  {Array.from({ length: 2 ** (total - i - 1) }, (_, s) => r.find((m) => m.slot === s)).map((m) => m
-                    ? <MatchCard m={m} a={name(m.team_a, m.a_src, m, 'a')} b={name(m.team_b, m.b_src, m, 'b')} follow={follow} onOpen={() => setOpen(m.id)} />
-                    : <i class="bye" />)}
+                <section class={`flow-col ${col === i + 1 ? 'seen' : ''}`} aria-label={roundName(i + 1, total)}>
+                  {/* Two matches feed one match of the next round. Byes stay as gaps so later rounds line up. */}
+                  {Array.from({ length: Math.ceil(2 ** (total - i - 2)) }, (_, t) => {
+                    const slots = (i + 1 === total ? [0] : [2 * t, 2 * t + 1]).map((s) => r.find((m) => m.slot === s));
+                    const played = slots.filter((m) => m).length, next = roundName(i + 2, total);
+                    return (
+                      <div class="tie">
+                        {slots.map((m) => m
+                          ? <MatchCard m={m} a={name(m.team_a, m.a_src, m, 'a')} b={name(m.team_b, m.b_src, m, 'b')} follow={follow} onOpen={() => setOpen(m.id)} />
+                          : <i class="bye" />)}
+                        {i + 1 < total && !!played && (
+                          <button type="button" class="to-next" onClick={() => { sound.tap(); jump(i + 2); }}>
+                            {played === 2 ? 'Winners meet in ' : 'Winner goes to '}
+                            {i + 2 === total ? 'the final' : next.startsWith('Round') ? `the ${next.toLowerCase()}` : `${next.replace(/s$/, '').toLowerCase()} ${t + 1}`}
+                          </button>
+                        )}
+                      </div>
+                    );
+                  })}
                 </section>
               ))}
 
-              <section class="flow-col" aria-label="Champion">
+              <section class={`flow-col ${col >= total ? 'seen' : ''}`} aria-label="Champion">
                 <div class={`champ ${champion ? 'won' : ''}`} data-node="champion">
                   <Sprite name="cup" scale={2} />
                   <b>{champion?.name ?? 'Champion'}</b>
