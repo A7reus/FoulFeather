@@ -53,7 +53,7 @@ Under Settings, add the bKash or Nagad number, dates, venue and event link, then
 ## Running the tournament
 
 1. **Entries:** match each transaction ID with the payment, then approve.
-2. **Draw and scores:** choose the number of groups and draw. Enter scores as matches finish. Winners move along the knockout by themselves.
+2. **Draw and scores:** choose the number of groups and draw. Enter scores as matches finish. Winners move along the knockout by themselves. **Redo or remove the draw** deletes that tournament's matches and scores; teams stay.
 3. When all group matches are done, press **Send qualifiers to the knockout**.
 4. **Settings:** after the final, tick **Certificates can be downloaded and verified**. Until then players see a watermarked sample and `/verify` confirms nothing.
 5. **Gallery:** upload photos after the tournament. They are resized in the browser, so camera photos are fine. iPhone HEIC files must be exported as JPG first, except in Safari.
