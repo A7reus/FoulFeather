@@ -146,4 +146,12 @@ await good(boss.from('photos').update({ caption: 'Final' }).eq('id', shot.id).se
 assert.equal((await good(boss.storage.from('gallery').remove(['a.jpg']))).length, 1);
 await good(boss.from('photos').delete().eq('id', shot.id).select());
 
+// removing a finished draw clears that tournament only and keeps the teams
+await good(boss.rpc('replace_fixtures', { p_division: 'women', p_rows: makeFixtures('women', open.map((t) => t.id), 2, 2) }));
+await bad(p1.rpc('replace_fixtures', { p_division: 'men', p_rows: [] }), /Admins/);
+await good(boss.rpc('replace_fixtures', { p_division: 'men', p_rows: [] }));
+const left = await read();
+assert.equal(left.length, 10 + 6 + 3); assert.ok(left.every((m) => m.division === 'women'));
+assert.equal((await good(anon.from('public_teams').select('id'))).length, open.length);
+
 console.log('database checks passed');

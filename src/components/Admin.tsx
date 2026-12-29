@@ -137,6 +137,11 @@ function Matches({ say }: { say: Say }) {
     if (matches.length && !confirm('Draw again? This deletes every match and score of this tournament.')) return;
     void act(() => ok(db.rpc('replace_fixtures', { p_division: division, p_rows: makeFixtures(division, approved.map((t) => t.id), groups, through) })), 'Draw published.');
   };
+  const remove = () => {
+    const played = matches.filter((m) => m.status !== 'scheduled').length;
+    if (!confirm(`Remove the ${DIVISIONS[division]} draw? This deletes all ${matches.length} matches${played ? `, including ${played} with scores` : ''}. It cannot be undone. Teams and entries stay.`)) return;
+    void act(() => ok(db.rpc('replace_fixtures', { p_division: division, p_rows: [] })), 'Draw removed.');
+  };
   const small = Math.floor(approved.length / groups), games = matches.length ? matches.length : null;
   const can = approved.length >= 3 && small >= Math.max(2, through) && groups * through >= 2;
 
@@ -144,7 +149,7 @@ function Matches({ say }: { say: Say }) {
     <section>
       <div class="seg">{divisions.map((d) => <button type="button" class={d === division ? 'on' : ''} onClick={() => setDivision(d)}>{DIVISIONS[d]}</button>)}</div>
       <details class="card" open={!matches.length}>
-        <summary>{matches.length ? 'Redo the draw' : 'Make the draw'}</summary>
+        <summary>{matches.length ? 'Redo or remove the draw' : 'Make the draw'}</summary>
         <p>{approved.length} approved teams, placed into groups at random. Everyone in a group plays each other, then the top teams go to the knockout.</p>
         <div class="tools">
           <label>Groups<input type="number" min={1} max={16} value={groups} onInput={(e) => setGroups(Math.max(1, Math.min(16, +e.currentTarget.value || 1)))} /></label>
@@ -152,6 +157,7 @@ function Matches({ say }: { say: Say }) {
           <button class="btn" type="button" disabled={!can || busy} onClick={draw}>{matches.length ? 'Draw again' : 'Draw'}</button>
         </div>
         <p class="fine">{can ? `${small}${approved.length % groups ? ` to ${small + 1}` : ''} teams per group, ${groups * through} in the knockout.` : 'You need at least 3 approved teams, 2 or more per group and 2 or more going through.'}{games && ` Now: ${games} matches.`}</p>
+        {!!games && <p class="actions"><button class="btn small ghost" type="button" disabled={busy} onClick={remove}>Remove the draw</button></p>}
       </details>
       {stale && <div class="card notice-line"><p>All group matches are finished.</p><button class="btn" type="button" disabled={busy} onClick={() => act(() => ok(db.rpc('fill_knockout', { p_division: division, p_rows: filled })), 'Knockout filled.')}>Send qualifiers to the knockout</button></div>}
       {[...Array.from({ length: total }, (_, i) => [roundName(total - i, total), ko.filter((m) => m.round === total - i)] as const).reverse(), ...groupsOf(matches).map(([g, ms]) => [`Group ${g}`, ms] as const)].map(([title, ms]) => (
