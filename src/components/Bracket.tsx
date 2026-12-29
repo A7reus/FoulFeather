@@ -142,7 +142,6 @@ export default function Bracket() {
           <p>Teams will be drawn into groups. The best of each group move on to the knockout.</p>
         </div>
       )}
-      {ready && !matches.length && !!ready.teams.length && <section class="team-list"><h2>{approved(ready.teams)}</h2><Teams teams={ready.teams} /></section>}
 
       {ready && !!matches.length && (
         <>
@@ -231,10 +230,11 @@ export default function Bracket() {
             </div>
           </div>
           <p class="fine center">Tap a team in a group to follow its path. Tap a match for details.</p>
-          {!!ready.teams.length && <details class="team-list"><summary>{approved(ready.teams)}</summary><Teams teams={ready.teams} /></details>}
           {error && <p class="alert">Scores may be out of date. Trying to reconnect.</p>}
         </>
       )}
+
+      {ready && !!ready.teams.length && <section class="team-list"><h2>{approved(ready.teams)}</h2><Teams teams={ready.teams} /></section>}
 
       <dialog ref={dialog} class="card" onClose={() => setOpen(null)} onClick={(e) => { if (e.target === e.currentTarget) e.currentTarget.close(); }}>
         {shown && (
