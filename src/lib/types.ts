@@ -6,7 +6,7 @@ export interface Settings {
   registration_open: boolean; certificates_open: boolean;
   fee: number; bkash: string; nagad: string; contact: string; event_url: string;
 }
-export interface Team { id: string; division: Division; name: string; player1: string; player2: string }
+export interface Team { id: string; division: Division; name: string; player1: string; player2: string; batch1: string; batch2: string }
 export type Side = 'a' | 'b';
 export interface Match {
   id: string; division: Division; stage: 'group' | 'knockout';

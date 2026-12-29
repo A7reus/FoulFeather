@@ -82,7 +82,8 @@ await bad(boss.from('teams').update({ status: 'pending' }).eq('id', teams[8].id)
 await good(boss.from('teams').update({ status: 'approved' }).neq('status', 'rejected'));
 const open = await good(anon.from('public_teams').select('*'));
 assert.equal(open.length, 9);
-assert.deepEqual(Object.keys(open[0]).sort(), ['division', 'id', 'name', 'player1', 'player2']);
+assert.deepEqual(Object.keys(open[0]).sort(), ['batch1', 'batch2', 'division', 'id', 'name', 'player1', 'player2'], 'no contact details');
+assert.deepEqual([open[0].batch1, open[0].batch2], ['32', '32']);
 
 // whole tournament
 await good(boss.rpc('replace_fixtures', { p_division: 'men', p_rows: makeFixtures('men', open.map((t) => t.id), 2, 2) }));
