@@ -9,7 +9,7 @@ function rng(seed: number) {
 export function sampleTeams(division: Division): Team[] {
   return Array.from({ length: 12 }, (_, i) => {
     const n = String(i + 1).padStart(2, '0');
-    return { id: `${division}-${n}`, division, name: `Team ${n}`, player1: `Player ${n}A`, player2: `Player ${n}B` };
+    return { id: `${division}-${n}`, division, name: `Team ${n}`, player1: `Player ${n}A`, player2: `Player ${n}B`, batch1: String(30 + (i % 5)), batch2: String(30 + ((i * 2) % 5)) };
   });
 }
 

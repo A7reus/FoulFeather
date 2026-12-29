@@ -140,9 +140,9 @@ export default function Bracket() {
       {ready && !matches.length && (
         <div class="empty"><Sprite name="mascot" frame={1} scale={2} /><h2>The draw is not out yet</h2>
           <p>Teams will be drawn into groups. The best of each group move on to the knockout.</p>
-          {!!ready.teams.length && <><h3>{ready.teams.length} approved {ready.teams.length === 1 ? 'team' : 'teams'}</h3><ul class="names">{ready.teams.map((t) => <li><b>{t.name}</b> {t.player1} and {t.player2}</li>)}</ul></>}
         </div>
       )}
+      {ready && !matches.length && !!ready.teams.length && <section class="team-list"><h2>{approved(ready.teams)}</h2><Teams teams={ready.teams} /></section>}
 
       {ready && !!matches.length && (
         <>
@@ -231,6 +231,7 @@ export default function Bracket() {
             </div>
           </div>
           <p class="fine center">Tap a team in a group to follow its path. Tap a match for details.</p>
+          {!!ready.teams.length && <details class="team-list"><summary>{approved(ready.teams)}</summary><Teams teams={ready.teams} /></details>}
           {error && <p class="alert">Scores may be out of date. Trying to reconnect.</p>}
         </>
       )}
@@ -255,6 +256,24 @@ export default function Bracket() {
         )}
       </dialog>
     </>
+  );
+}
+
+const approved = (teams: Team[]) => `${teams.length} approved ${teams.length === 1 ? 'team' : 'teams'}`;
+
+/** One row per player, because partners can come from different batches. */
+function Teams({ teams }: { teams: Team[] }) {
+  const sorted = [...teams].sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }));
+  return (
+    <table class="teams">
+      <thead><tr><th scope="col">Team</th><th scope="col">Players</th><th scope="col">Batch</th></tr></thead>
+      {sorted.map((t) => (
+        <tbody key={t.id}>
+          <tr><th scope="rowgroup" rowSpan={2}>{t.name}</th><td>{t.player1}</td><td>{t.batch1}</td></tr>
+          <tr><td>{t.player2}</td><td>{t.batch2}</td></tr>
+        </tbody>
+      ))}
+    </table>
   );
 }
 
